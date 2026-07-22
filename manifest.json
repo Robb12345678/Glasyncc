@@ -1,0 +1,13 @@
+{
+  "name": "Glasync — Estimation & Quotation",
+  "short_name": "Glasync",
+  "description": "Aluminum bill-of-materials estimation and margin-safe quotation for glass & aluminum businesses.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
