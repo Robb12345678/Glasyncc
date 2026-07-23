@@ -60,6 +60,14 @@
   .listrow .meta .s{color:var(--dim); font-size:12px; margin-top:2px;}
   .empty{color:var(--dim); font-size:13px; padding:16px 4px; text-align:center;}
   .tag{font-size:11px; color:var(--dim);}
+  @media print {
+    body{background:#fff; color:#000;}
+    header, nav, .card:not(#printArea), section > .card{display:none;}
+    #tab-estimate .card:has(#quoteOut){display:block; border:none;}
+    #quoteProse{color:#000;}
+    #quoteTable table, #quoteTable td, #quoteTable th{color:#000; border-color:#999;}
+    button{display:none;}
+  }
 </style>
 </head>
 <body>
@@ -132,6 +140,22 @@
       <div id="marginBox" class="margin-box safe">Add line items first.</div>
     </div>
 
+    <div class="card">
+      <h2>Quotation Documents <span class="tag">AI · requires connection</span></h2>
+      <div class="row" style="margin-top:0;">
+        <button class="btn" id="genCust" onclick="generateDoc('customer')">Customer Quotation</button>
+        <button class="ghost" id="genOwn" onclick="generateDoc('owner')">Owner Brief</button>
+      </div>
+      <div id="genStatus" class="tag" style="margin-top:8px;"></div>
+      <div id="quoteOut" hidden>
+        <div id="quoteProse" style="font-size:14px; line-height:1.6; margin:12px 0; white-space:pre-wrap;"></div>
+        <div id="quoteTable"></div>
+        <div class="row">
+          <button class="ghost" onclick="window.print()">🖨 Print / PDF</button>
+        </div>
+      </div>
+    </div>
+
     <div class="row" style="margin:16px 0;">
       <button class="btn" onclick="saveProject()">💾 Save Project</button>
       <button class="ghost" onclick="clearEstimate()">New / Clear</button>
@@ -171,6 +195,8 @@
       <table>
         <tr><td>Cut reduction, non-frame (in)</td>
             <td class="r"><input type="number" id="reduction" value="0" min="0" step="0.5" oninput="persistSettings(); render()"></td></tr>
+        <tr><td>AI endpoint URL</td>
+            <td class="r"><input class="wide" id="aiUrl" placeholder="https://...workers.dev" onchange="persistSettings()" style="width:100%; max-width:220px;"></td></tr>
       </table>
     </div>
   </section>

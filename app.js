@@ -19,8 +19,15 @@ const DEFAULT_SERIES = [
   { id:"798", label:"Series 798", rate:350 },
   { id:"premium", label:"Premium series", rate:395 },
 ];
-// Placeholder bar prices until partner-agency figures arrive. Editable.
-const DEFAULT_PRICES = { HAMBA:800, DJ:700, DH:700, DS:700, IL:750, LS:750, TB:700 };
+// Bar prices. PREMIUM/900 seeded from actual supplier receipts
+// (Jun 23-24 + Kings order Jul 15, 2026): Hamba 1150, DH 1055,
+// DJ 885, LS 912, IL 885. DS and TB remain UNVERIFIED placeholders
+// (no receipt line yet) - edit in Prices tab when confirmed.
+// 798 sliding-profile prices still pending entirely (placeholders).
+const DEFAULT_PRICES_BY_SERIES = {
+  "798":     { HAMBA:800,  DJ:700, DH:700,  DS:700, IL:750, LS:750, TB:700 },
+  "premium": { HAMBA:1150, DJ:885, DH:1055, DS:1055, IL:885, LS:912, TB:800 },
+};
 
 /* ---------------- persistence ---------------- */
 const db = new Dexie("glasync");
@@ -43,7 +50,8 @@ async function loadAll(){
     const now = new Date().toISOString().slice(0,10);
     for(const s of DEFAULT_SERIES)
       for(const [code] of PARTS)
-        await db.prices.put({series:s.id, code, price:DEFAULT_PRICES[code], updated:now});
+        await db.prices.put({series:s.id, code,
+          price:(DEFAULT_PRICES_BY_SERIES[s.id]||{})[code]??0, updated:now});
   }
   seriesList = await db.series.toArray();
   const sSel = document.getElementById("seriesSel");
@@ -53,6 +61,8 @@ async function loadAll(){
   pSel.onchange = renderPriceTab;
   const red = await db.settings.get("reduction");
   if(red) document.getElementById("reduction").value = red.value;
+  const aiu = await db.settings.get("aiUrl");
+  if(aiu) document.getElementById("aiUrl").value = aiu.value || "";
   await seriesChanged();
   renderPriceTab();
   renderProjects();
@@ -75,6 +85,7 @@ async function seriesChanged(){
 
 async function persistSettings(){
   await db.settings.put({key:"reduction", value:+document.getElementById("reduction").value||0});
+  await db.settings.put({key:"aiUrl", value:document.getElementById("aiUrl").value.trim()});
 }
 
 /* ---------------- engine (validated v2 logic) ---------------- */
@@ -262,6 +273,75 @@ async function updateRate(sid, val){
   seriesList=await db.series.toArray();
   if(document.getElementById("seriesSel").value===sid){
     document.getElementById("rate").value=s.rate; render();
+  }
+}
+
+
+/* ---------------- generative layer (neural half) ----------------
+   The engine's computed figures are the ONLY numeric source. The LLM
+   returns prose; all numeric tables below are rendered locally from
+   lastEst, so generated text can never alter a figure. */
+function engineJSON(docType){
+  const rate=+document.getElementById("rate").value||0;
+  const base={
+    project: projName.value.trim()||"Untitled project",
+    unit: unit(),
+    line_items: sets.map(s=>({width_ft:s.w, height_ft:s.h, quantity:s.q})),
+    total_sqft: lastEst.area,
+    rate_per_sqft: rate,
+    quoted_price: Math.round(lastEst.quote),
+  };
+  if(docType==="owner"){
+    base.bill_of_materials = lastEst.bom.map(r=>({profile:r.name, bars:r.bars, cost:Math.round(r.cost)}));
+    base.material_cost = Math.round(lastEst.matCost);
+    base.labor_cost = Math.round(lastEst.labor);
+    base.break_even_total = Math.round(lastEst.total);
+    base.current_offer = +offerNum.value||0;
+    base.margin_at_offer = Math.round((+offerNum.value||0) - lastEst.total);
+  }
+  return base;
+}
+
+function localQuoteTable(docType){
+  const rate=+document.getElementById("rate").value||0;
+  let rows = sets.map(s=>{
+    const sq=s.w*s.h*s.q;
+    return `<tr><td>${s.q} set(s) — ${+(disp(s.w)).toFixed(1)} × ${+(disp(s.h)).toFixed(1)} ${unit()}</td>
+      <td class="r">${sq.toLocaleString()} sqft</td><td class="r">${fmt(sq*rate)}</td></tr>`;
+  }).join("");
+  let extra = "";
+  if(docType==="owner"){
+    extra = `<tr><td colspan="2">Material cost</td><td class="r">${fmt(lastEst.matCost)}</td></tr>
+      <tr><td colspan="2">Labor cost</td><td class="r">${fmt(lastEst.labor)}</td></tr>
+      <tr><td colspan="2"><b>Break-even total</b></td><td class="r"><b>${fmt(lastEst.total)}</b></td></tr>`;
+  }
+  return `<table><thead><tr><th>Item</th><th class="r">Area</th><th class="r">Amount</th></tr></thead>
+    <tbody>${rows}
+    <tr><td colspan="2"><b>Quoted total @ ${fmt(rate)}/sqft</b></td><td class="r"><b>${fmt(lastEst.quote)}</b></td></tr>
+    ${extra}</tbody></table>`;
+}
+
+async function generateDoc(docType){
+  const status=document.getElementById("genStatus");
+  const out=document.getElementById("quoteOut");
+  if(!lastEst){ status.textContent="Add line items first."; return; }
+  if(!navigator.onLine){ status.textContent="Offline — document generation needs a connection. Estimation still works."; return; }
+  const urlRow=await db.settings.get("aiUrl");
+  const url=(urlRow&&urlRow.value)||"";
+  if(!url){ status.textContent="Set the AI endpoint URL in the Prices tab → Settings first."; return; }
+  status.textContent="Generating…";
+  out.hidden=true;
+  try{
+    const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({type:docType, data:engineJSON(docType)})});
+    const j=await r.json();
+    if(j.error) throw new Error(j.error);
+    document.getElementById("quoteProse").textContent=j.text||"";
+    document.getElementById("quoteTable").innerHTML=localQuoteTable(docType);
+    out.hidden=false;
+    status.textContent=(docType==="customer"?"Customer quotation":"Owner brief")+" generated. Figures in the table are engine-computed.";
+  }catch(e){
+    status.textContent="Generation failed: "+e.message;
   }
 }
 
