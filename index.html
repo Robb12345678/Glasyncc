@@ -122,12 +122,19 @@
     </div>
 
     <div class="card">
-      <h2>Labor</h2>
+      <h2>Labor <span class="tag">rates ₱/day — editable per business</span></h2>
       <table>
-        <tr><td>Days</td><td class="r"><input type="number" id="days" value="1" min="0"></td></tr>
-        <tr><td>Skilled ₱1,500/d</td><td class="r"><input type="number" id="sk" value="1" min="0"></td></tr>
-        <tr><td>Semi-skilled ₱1,000/d</td><td class="r"><input type="number" id="ss" value="1" min="0"></td></tr>
-        <tr><td>Laborer ₱500/d</td><td class="r"><input type="number" id="lb" value="1" min="0"></td></tr>
+        <tr><th></th><th class="r">₱/day</th><th class="r">Workers</th></tr>
+        <tr><td>Days</td><td class="r" colspan="2"><input type="number" id="days" value="1" min="0"></td></tr>
+        <tr><td>Skilled (Tabas)</td>
+            <td class="r"><input type="number" id="skRate" value="1500" min="0" step="50" oninput="persistSettings(); render()"></td>
+            <td class="r"><input type="number" id="sk" value="1" min="0"></td></tr>
+        <tr><td>Semi-skilled</td>
+            <td class="r"><input type="number" id="ssRate" value="1000" min="0" step="50" oninput="persistSettings(); render()"></td>
+            <td class="r"><input type="number" id="ss" value="1" min="0"></td></tr>
+        <tr><td>Laborer</td>
+            <td class="r"><input type="number" id="lbRate" value="500" min="0" step="50" oninput="persistSettings(); render()"></td>
+            <td class="r"><input type="number" id="lb" value="1" min="0"></td></tr>
       </table>
     </div>
 

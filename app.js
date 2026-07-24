@@ -63,6 +63,8 @@ async function loadAll(){
   if(red) document.getElementById("reduction").value = red.value;
   const aiu = await db.settings.get("aiUrl");
   if(aiu) document.getElementById("aiUrl").value = aiu.value || "";
+  const lr = await db.settings.get("laborRates");
+  if(lr&&lr.value){ skRate.value=lr.value.sk; ssRate.value=lr.value.ss; lbRate.value=lr.value.lb; }
   await seriesChanged();
   renderPriceTab();
   renderProjects();
@@ -86,6 +88,7 @@ async function seriesChanged(){
 async function persistSettings(){
   await db.settings.put({key:"reduction", value:+document.getElementById("reduction").value||0});
   await db.settings.put({key:"aiUrl", value:document.getElementById("aiUrl").value.trim()});
+  await db.settings.put({key:"laborRates", value:{sk:+skRate.value||0, ss:+ssRate.value||0, lb:+lbRate.value||0}});
 }
 
 /* ---------------- engine (validated v2 logic) ---------------- */
@@ -95,7 +98,7 @@ function barsNeeded(cuts){
   for(const c of cuts){
     let placed=false;
     for(let i=0;i<bars.length;i++){ if(bars[i]>=c){ bars[i]-=c; placed=true; break; } }
-    if(!placed){ if(c>STOCK) throw new Error("cut exceeds stock bar"); bars.push(STOCK-c); }
+    if(!placed){ if(c>STOCK) throw new Error("A required cut ("+(c/12).toFixed(1)+" ft) exceeds the 21-ft stock bar. Check dimensions and the ft/in unit setting."); bars.push(STOCK-c); }
   }
   return bars.length;
 }
@@ -123,7 +126,7 @@ function compute(){
     matCost+=cost;
     bom.push({code,name,cuts:cuts.length,bars,cost});
   }
-  const labor=(+days.value)*((+sk.value)*1500+(+ss.value)*1000+(+lb.value)*500);
+  const labor=(+days.value)*((+sk.value)*(+skRate.value||0)+(+ss.value)*(+ssRate.value||0)+(+lb.value)*(+lbRate.value||0));
   return {area, quote:area*rate, bom, matCost, labor, total:matCost+labor};
 }
 
@@ -135,7 +138,12 @@ function fmt(n){ return "₱"+Math.round(n).toLocaleString(); }
 
 function addSet(){
   const w=toFeet(+inW.value), h=toFeet(+inH.value), q=+inQ.value;
-  if(w>0&&h>0&&q>0){ sets.push({w,h,q}); inW.value=inH.value=""; inQ.value=1; render(); }
+  if(!(w>0&&h>0&&q>0)) return;
+  if(unit()==="ft" && (w>15||h>15) &&
+     !confirm("That dimension is over 15 ft — did you mean INCHES? Press OK to add it as feet anyway.")){
+    return;
+  }
+  sets.push({w,h,q}); inW.value=inH.value=""; inQ.value=1; render();
 }
 function delSet(i){ sets.splice(i,1); render(); }
 
@@ -148,7 +156,9 @@ function render(){
     tb.insertRow().innerHTML=`<td>${+disp(s.w).toFixed(1)}</td><td>${+disp(s.h).toFixed(1)}</td><td>${s.q}</td>
       <td><button class="del" onclick="delSet(${i})">✕</button></td>`;
   });
-  lastEst = sets.length? compute():null;
+  let engineError = null;
+  try { lastEst = sets.length? compute():null; }
+  catch(e){ lastEst = null; engineError = e.message; }
   const bt=bomTable.tBodies[0]; bt.innerHTML="";
   if(lastEst){
     kArea.textContent=lastEst.area.toLocaleString()+" sqft";
@@ -165,11 +175,12 @@ function render(){
   } else {
     kArea.textContent=kQuote.textContent=kCost.textContent="—";
   }
-  renderMargin();
+  renderMargin(engineError);
 }
 
-function renderMargin(){
+function renderMargin(engineError){
   const box=marginBox;
+  if(engineError){ box.className="margin-box unsafe"; box.textContent="⚠ "+engineError; return; }
   if(!lastEst){ box.className="margin-box safe"; box.textContent="Add line items first."; return; }
   const o=+offerNum.value||0, m=o-lastEst.total, pct=o?(m/o*100):0;
   const disc=lastEst.quote-o;
@@ -196,7 +207,8 @@ async function saveProject(){
     rate: +document.getElementById("rate").value||0,
     unit: unit(),
     sets: JSON.parse(JSON.stringify(sets)),
-    labor: {days:+days.value, sk:+sk.value, ss:+ss.value, lb:+lb.value},
+    labor: {days:+days.value, sk:+sk.value, ss:+ss.value, lb:+lb.value,
+            rates:{sk:+skRate.value||0, ss:+ssRate.value||0, lb:+lbRate.value||0}},
     offer: +offerNum.value||0,
     snapshot: lastEst ? {quote:lastEst.quote, total:lastEst.total, area:lastEst.area} : null,
   });
@@ -229,6 +241,7 @@ async function openProject(id){
   document.getElementById("unitSel").value=r.unit;
   sets=r.sets||[];
   days.value=r.labor.days; sk.value=r.labor.sk; ss.value=r.labor.ss; lb.value=r.labor.lb;
+  if(r.labor.rates){ skRate.value=r.labor.rates.sk; ssRate.value=r.labor.rates.ss; lbRate.value=r.labor.rates.lb; }
   offerNum.value=r.offer||"";
   render();
   showTab("estimate");
@@ -357,7 +370,7 @@ function updateNet(){ document.getElementById("netdot").classList.toggle("off", 
 window.addEventListener("online", updateNet);
 window.addEventListener("offline", updateNet);
 
-for(const id of ["days","sk","ss","lb","rate"])
+for(const id of ["days","sk","ss","lb","rate","skRate","ssRate","lbRate"])
   document.getElementById(id).addEventListener("input", render);
 document.getElementById("unitSel").addEventListener("change", render);
 
