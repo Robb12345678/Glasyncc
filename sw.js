@@ -1,7 +1,7 @@
 /* Glasync service worker — offline-first app shell.
    The deterministic engine runs 100% locally; this cache makes the whole
    app load with zero connectivity. Bump CACHE_VERSION on every deploy. */
-const CACHE_VERSION = "glasync-v2";
+const CACHE_VERSION = "glasync-v6";
 const SHELL = [
   "./",
   "./index.html",

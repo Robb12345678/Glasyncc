@@ -22,6 +22,12 @@ negotiation check, price tables, saved projects (IndexedDB, on-device).
 - sw.js      — offline cache (bump CACHE_VERSION on deploy)
 - manifest.json, icon-*.png — installability
 
+## Implemented
+- Deterministic estimation engine (ceil-foot billing, exact cut lengths, FFD bar packing)
+- Generative quotation layer (Cloudflare Worker proxy; customer quotation + owner brief)
+- Printable quotation view; unverified-price warnings; glass & accessories cost input
+
 ## Next milestones
-- Generative quotation layer (needs a small backend proxy for the LLM call)
-- Printable customer quotation (dimensions x rate view)
+- Usability testing with participating businesses (Aug 2026)
+- Series 798 and remaining premium (DS, TB) supplier prices
+- Offcut/remnant inventory tracking (Capstone 2)
