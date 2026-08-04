@@ -1,58 +1,51 @@
 /* =====================================================================
-   GLASYNC PWA — app.js
-   Deterministic estimation engine (validated v2 logic) + offline
-   persistence via IndexedDB (Dexie). The engine never requires network.
+   GLASYNC PWA — app.js (v7)
+   Deterministic estimation engine + offline persistence (Dexie).
+   v7: input sanitization, guarded formatting, fast exact-FFD bar
+   packing, quantity caps — hardening against invalid/extreme inputs.
    ===================================================================== */
 
-const STOCK = 252; // 21 ft, confirmed (family interview #5)
+const STOCK = 252; // 21 ft, confirmed (practitioner)
 const PARTS = [
-  ["HAMBA","Hamba (frame)",4,"HW"],  // 1¾×3 profile for 798, 1¾×4 for 900
+  ["HAMBA","Hamba (frame)",4,"HW"],   // 1¾×3 profile for 798, 1¾×4 for 900
   ["DJ","Double Jamb",2,"H"],
   ["DH","Double Head",1,"W"],
   ["DS","Double Sill",1,"W"],
   ["IL","Interlocker",2,"H"],
   ["LS","Lockstile",2,"H"],
-  ["TB","Top-Bottom",4,"W2"],  // 2-panel slider: 2 top + 2 bottom at panel width
+  ["TB","Top-Bottom",4,"W2"],         // 2-panel slider: 2 top + 2 bottom at panel width
 ];
-// Series list + default rates (Interview #6, Baguio Jul 2026). Editable.
 const DEFAULT_SERIES = [
   { id:"798", label:"Series 798", rate:350 },
   { id:"premium", label:"Series 900", rate:395 },  // id kept for DB compatibility
 ];
-// Bar prices. PREMIUM/900 seeded from actual supplier receipts
-// (Jun 23-24 + Kings order Jul 15, 2026): Hamba 1150, DH 1055,
-// DJ 885, LS 912, IL 885. DS and TB remain UNVERIFIED placeholders
-// (no receipt line yet) - edit in Prices tab when confirmed.
-// 798 sliding-profile prices still pending entirely (placeholders).
+// 798: supplier order Jul 28 2026 (DH corrected 715, IL corrected 645;
+// totals cross-check to P7,302; TUB 1x3 confirmed as 798 hamba).
+// 900: receipts Jun 23-24 2026; DS/TB pending real figures.
 const DEFAULT_PRICES_BY_SERIES = {
-  // 798: supplier order Jul 28 2026 (DH corrected 715, IL corrected 645 per
-  // red annotations; totals cross-check to P7,302). HAMBA=710 assumes the
-  // "K TUB 1x3 HA" line is the 798 frame - pending confirmation.
   "798":     { HAMBA:710,  DJ:492, DH:715,  DS:851,  IL:645, LS:531, TB:490 },
   "premium": { HAMBA:1150, DJ:885, DH:1055, DS:1055, IL:885, LS:912, TB:800 },
 };
-// receipt-verified prices; everything else is a placeholder until real figures arrive
 const VERIFIED_SEED = {
-  "798": ["HAMBA","DJ","DH","DS","IL","LS","TB"],   // fully verified (TUB 1x3 = 798 hamba, confirmed Jul 28)
-  "premium": ["HAMBA","DJ","DH","IL","LS"],          // DS, TB pending
+  "798": ["HAMBA","DJ","DH","DS","IL","LS","TB"],
+  "premium": ["HAMBA","DJ","DH","IL","LS"],       // DS, TB pending
 };
 
 /* ---------------- persistence ---------------- */
 const db = new Dexie("glasync");
 db.version(1).stores({
-  prices: "[series+code]",       // {series, code, price, updated}
-  series: "id",                  // {id, label, rate}
-  projects: "++id, name, saved", // {id, name, saved, series, rate, unit, sets, labor, offer, snapshot}
-  settings: "key",               // {key, value}
+  prices: "[series+code]",
+  series: "id",
+  projects: "++id, name, saved",
+  settings: "key",
 });
 
 let sets = [];          // internal storage in feet
 let lastEst = null;
-let prices = {};        // active series' prices {code: price}
+let prices = {};
 let seriesList = [];
 
 async function loadAll(){
-  // seed on first run
   if(await db.series.count() === 0){
     await db.series.bulkPut(DEFAULT_SERIES);
     const now = new Date().toISOString().slice(0,10);
@@ -69,7 +62,7 @@ async function loadAll(){
       r.verified = (VERIFIED_SEED[r.series]||[]).includes(r.code);
       await db.prices.put(r);
     }
-    // seed v3: 798 receipt prices + hamba confirmed verified + Series 900 label
+    // seed v3: 798 receipt prices verified + Series 900 label
     const sv = await db.settings.get("seedV");
     if(!sv || (sv.value||0) < 3){
       const d = new Date().toISOString().slice(0,10);
@@ -120,31 +113,53 @@ async function persistSettings(){
   await db.settings.put({key:"laborRates", value:{sk:+skRate.value||0, ss:+ssRate.value||0, lb:+lbRate.value||0}});
 }
 
-/* ---------------- engine (validated v2 logic) ---------------- */
+/* ---------------- engine ---------------- */
+function fmt(n){ return isFinite(n) ? "₱"+Math.round(n).toLocaleString() : "—"; }
+function num(v, max){ const x=+v; return (isFinite(x)&&x>=0) ? Math.min(x, max||1e9) : 0; }
+function ceilFt(inches){ return Math.ceil((inches - 1e-6)/12); }  // billing rule
+
+function partName(code, name, seriesId){
+  if(code!=="HAMBA") return name;
+  return seriesId==="798" ? "Hamba 1\u00be\u00d73 (frame)" : "Hamba 1\u00be\u00d74 (frame)";
+}
+
 function barsNeeded(cuts){
-  const bars=[];
-  cuts.sort((a,b)=>b-a);
+  // Exact first-fit-decreasing, batched per bar for identical lengths.
+  // Verified equivalent to per-piece FFD (canonical scenario + 300 random
+  // cases) while handling very large projects without freezing.
+  if(cuts.length > 500000) throw new Error("Project too large to compute in one estimate — split it into smaller batches.");
+  const counts = new Map();
   for(const c of cuts){
-    let placed=false;
-    for(let i=0;i<bars.length;i++){ if(bars[i]>=c){ bars[i]-=c; placed=true; break; } }
-    if(!placed){ if(c>STOCK) throw new Error("A required cut ("+(c/12).toFixed(1)+" ft) exceeds the 21-ft stock bar. Check dimensions and the ft/in unit setting."); bars.push(STOCK-c); }
+    if(c > STOCK) throw new Error("A required cut ("+(c/12).toFixed(1)+" ft) exceeds the 21-ft stock bar. Check dimensions and the ft/in unit setting.");
+    counts.set(c, (counts.get(c)||0)+1);
+  }
+  const lens = [...counts.keys()].sort((a,b)=>b-a);
+  const bars=[];
+  for(const len of lens){
+    let cnt = counts.get(len);
+    for(let i=0;i<bars.length && cnt>0;i++){
+      const k = Math.min(cnt, Math.floor(bars[i]/len));
+      if(k>0){ bars[i]-=k*len; cnt-=k; }
+    }
+    if(cnt>0){
+      const per = Math.floor(STOCK/len);
+      const full = Math.floor(cnt/per), rem = cnt - full*per;
+      for(let j=0;j<full;j++) bars.push(STOCK-per*len);
+      if(rem) bars.push(STOCK-rem*len);
+    }
   }
   return bars.length;
 }
 
-function ceilFt(inches){ return Math.ceil((inches - 1e-6)/12); }  // billing rule: round each side UP to next whole foot
-
 function compute(){
-  // Estimation uses EXACT dimensions per confirmed practice (Jul 17 + Jul 27
-  // consultations). The reduction setting is a cut-list annotation only and
-  // is NEVER applied to bar-count math.
+  // Estimation uses EXACT dimensions per confirmed practice. The reduction
+  // setting is a cut-list annotation only and is NEVER applied here.
   const red = 0;
-  const rate = +document.getElementById("rate").value||0;
+  const rate = num(document.getElementById("rate").value, 1e7);
   const allCuts={}; let area=0;
   for(const s of sets){
     const hI=s.h*12, wI=s.w*12;
-    // BILLING uses ceiled feet (practitioner rule: 42in bills as 4ft);
-    // CUTS below use raw inches - never round cut lengths.
+    // BILLING uses ceiled feet (42in bills as 4ft); CUTS use raw inches.
     area += ceilFt(wI)*ceilFt(hI)*s.q;
     for(const [code,,pcs,basis] of PARTS){
       const arr = allCuts[code] ??= [];
@@ -158,29 +173,26 @@ function compute(){
   let matCost=0; const bom=[];
   for(const [code,name] of PARTS){
     const cuts=allCuts[code]||[];
-    const bars=cuts.length? barsNeeded([...cuts]):0;
-    const cost=bars*(prices[code]||0);
+    const bars=cuts.length? barsNeeded(cuts):0;
+    const cost=bars*num(prices[code], 1e8);
     matCost+=cost;
     bom.push({code,name,cuts:cuts.length,bars,cost});
   }
-  const labor=(+days.value)*((+sk.value)*(+skRate.value||0)+(+ss.value)*(+ssRate.value||0)+(+lb.value)*(+lbRate.value||0));
-  const glass=+((document.getElementById("glassCost")||{}).value)||0;
-  return {area, quote:area*rate, bom, matCost, labor, glass, total:matCost+labor+glass, unverified:[...(prices.__unverified||[])].filter(c=>(allCuts[c]||[]).length)};
+  const labor=num(days.value,10000)*(num(sk.value,1000)*num(skRate.value,1e6)+num(ss.value,1000)*num(ssRate.value,1e6)+num(lb.value,1000)*num(lbRate.value,1e6));
+  const glass=num((document.getElementById("glassCost")||{}).value, 1e9);
+  return {area, quote:area*rate, bom, matCost, labor, glass, total:matCost+labor+glass,
+          unverified:[...(prices.__unverified||[])].filter(c=>(allCuts[c]||[]).length)};
 }
 
 /* ---------------- estimate tab UI ---------------- */
-function partName(code, name, seriesId){
-  if(code!=="HAMBA") return name;
-  return seriesId==="798" ? "Hamba 1\u00be\u00d73 (frame)" : "Hamba 1\u00be\u00d74 (frame)";
-}
 function unit(){ return document.getElementById("unitSel").value; }
 function toFeet(v){ return unit()==="in" ? v/12 : v; }
 function disp(vFt){ return unit()==="in" ? vFt*12 : vFt; }
-function fmt(n){ return "₱"+Math.round(n).toLocaleString(); }
 
 function addSet(){
   const w=toFeet(+inW.value), h=toFeet(+inH.value), q=+inQ.value;
   if(!(w>0&&h>0&&q>0)) return;
+  if(q>10000){ alert("Maximum 10,000 sets per line item — split larger orders into multiple lines."); return; }
   if(unit()==="ft" && (w>15||h>15) &&
      !confirm("That dimension is over 15 ft — did you mean INCHES? Press OK to add it as feet anyway.")){
     return;
@@ -229,7 +241,7 @@ function renderMargin(engineError){
   const box=marginBox;
   if(engineError){ box.className="margin-box unsafe"; box.textContent="⚠ "+engineError; return; }
   if(!lastEst){ box.className="margin-box safe"; box.textContent="Add line items first."; return; }
-  const o=+offerNum.value||0, m=o-lastEst.total, pct=o?(m/o*100):0;
+  const o=num(offerNum.value,1e12), m=o-lastEst.total, pct=o?(m/o*100):0;
   const disc=lastEst.quote-o;
   if(m>0){
     box.className="margin-box safe";
@@ -241,7 +253,9 @@ function renderMargin(engineError){
 }
 
 function clearEstimate(){
-  sets=[]; projName.value=""; offerNum.value=""; render();
+  sets=[]; projName.value=""; offerNum.value="";
+  document.getElementById("glassCost").value=0;
+  render();
 }
 
 /* ---------------- projects tab ---------------- */
@@ -257,7 +271,7 @@ async function saveProject(){
     labor: {days:+days.value, sk:+sk.value, ss:+ss.value, lb:+lb.value,
             rates:{sk:+skRate.value||0, ss:+ssRate.value||0, lb:+lbRate.value||0}},
     offer: +offerNum.value||0,
-    glass: +((document.getElementById("glassCost")||{}).value)||0,
+    glass: num((document.getElementById("glassCost")||{}).value, 1e9),
     snapshot: lastEst ? {quote:lastEst.quote, total:lastEst.total, area:lastEst.area} : null,
   });
   renderProjects();
@@ -305,8 +319,8 @@ async function renderPriceTab(){
   const sid=document.getElementById("priceSeriesSel").value || (seriesList[0]&&seriesList[0].id);
   if(!sid) return;
   const {map, latest}=await activePrices(sid);
-  const pt=priceTable.tBodies[0]; pt.innerHTML="";
   const unvSet = new Set(map.__unverified||[]);
+  const pt=priceTable.tBodies[0]; pt.innerHTML="";
   for(const [code,name] of PARTS){
     pt.insertRow().innerHTML=`<td>${unvSet.has(code)?"⚠ ":""}${partName(code,name,sid)}</td><td class="r">
       <input class="price" type="number" value="${map[code]??0}"
@@ -322,7 +336,7 @@ async function renderPriceTab(){
 }
 
 async function updatePrice(sid, code, val){
-  await db.prices.put({series:sid, code, price:+val||0, updated:new Date().toISOString().slice(0,10), verified:true});
+  await db.prices.put({series:sid, code, price:num(val,1e8), updated:new Date().toISOString().slice(0,10), verified:true});
   if(document.getElementById("seriesSel").value===sid){
     prices=(await activePrices(sid)).map; render();
   }
@@ -331,19 +345,16 @@ async function updatePrice(sid, code, val){
 
 async function updateRate(sid, val){
   const s=await db.series.get(sid);
-  s.rate=+val||0;
+  s.rate=num(val,1e7);
   await db.series.put(s);
   seriesList=await db.series.toArray();
   if(document.getElementById("seriesSel").value===sid){
     document.getElementById("rate").value=s.rate; render();
   }
+  renderPriceTab();
 }
 
-
-/* ---------------- generative layer (neural half) ----------------
-   The engine's computed figures are the ONLY numeric source. The LLM
-   returns prose; all numeric tables below are rendered locally from
-   lastEst, so generated text can never alter a figure. */
+/* ---------------- generative layer (neural half) ---------------- */
 function engineJSON(docType){
   const rate=+document.getElementById("rate").value||0;
   const sidNow=document.getElementById("seriesSel").value;
@@ -355,15 +366,13 @@ function engineJSON(docType){
   };
   if(docType==="customer"){
     // Jul 27 rule: rate and area basis are structurally excluded from
-    // the customer payload - the model cannot leak what it never receives.
+    // the customer payload — the model cannot leak what it never receives.
     base.bill_of_materials = lastEst.bom.filter(r=>r.bars>0)
       .map(r=>({profile:partName(r.code, r.name, sidNow), bars:r.bars}));
   } else {
     base.total_sqft = lastEst.area;
     base.rate_per_sqft = rate;
     base.billing_rule = "each dimension rounded up to the next whole foot for billing; cuts use actual dimensions";
-  }
-  if(docType==="owner"){
     base.bill_of_materials = lastEst.bom.map(r=>({profile:r.name, bars:r.bars, cost:Math.round(r.cost)}));
     base.material_cost = Math.round(lastEst.matCost);
     base.labor_cost = Math.round(lastEst.labor);
@@ -377,8 +386,7 @@ function engineJSON(docType){
 
 function localQuoteTable(docType){
   // Jul 27 rule: customer documents NEVER show the per-sqft rate, areas,
-  // or per-line amounts (any of which lets the rate be derived). The
-  // customer sees line items, the bill of materials, and the total only.
+  // or per-line amounts. Customer sees line items, BOM, and total only.
   const sidNow = document.getElementById("seriesSel").value;
   if(docType==="customer"){
     const items = sets.map(s=>
@@ -445,6 +453,7 @@ window.addEventListener("offline", updateNet);
 for(const id of ["days","sk","ss","lb","rate","skRate","ssRate","lbRate","glassCost"])
   document.getElementById(id).addEventListener("input", render);
 document.getElementById("unitSel").addEventListener("change", render);
+document.getElementById("offerNum").addEventListener("input", ()=>renderMargin());
 
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 updateNet();

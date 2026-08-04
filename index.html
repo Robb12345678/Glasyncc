@@ -62,11 +62,13 @@
   .tag{font-size:11px; color:var(--dim);}
   @media print {
     body{background:#fff; color:#000;}
-    header, nav, .card:not(#printArea), section > .card{display:none;}
-    #tab-estimate .card:has(#quoteOut){display:block; border:none;}
+    header, nav{display:none;}
+    .card{display:none;}
+    .card:has(#quoteOut){display:block; border:none;}
     #quoteProse{color:#000;}
     #quoteTable table, #quoteTable td, #quoteTable th{color:#000; border-color:#999;}
     button{display:none;}
+    #genStatus{display:none;}
   }
 </style>
 </head>
@@ -150,7 +152,7 @@
       <h2>Negotiation Check</h2>
       <div class="row">
         <label class="tag">Offer ₱</label>
-        <input type="number" id="offerNum" placeholder="offer" style="width:130px" oninput="renderMargin()">
+        <input type="number" id="offerNum" placeholder="offer" style="width:130px">
       </div>
       <div id="marginBox" class="margin-box safe">Add line items first.</div>
     </div>
