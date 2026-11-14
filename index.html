@@ -3,70 +3,202 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0f1419">
+<meta name="theme-color" content="#0F6E56">
 <title>Glasync</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-<script src="https://unpkg.com/dexie@3.2.4/dist/dexie.js"></script>
 <style>
+  /* v8.14: light look. Variable names are kept from earlier versions so that
+     markup written by app.js picks up the new colours. */
   :root{
-    --bg:#0f1419; --panel:#1a2129; --panel2:#212a34; --line:#2e3a46;
-    --txt:#e8edf2; --dim:#8b9aa8; --acc:#4fc3f7; --ok:#4caf7d; --bad:#e06c5f;
+    --bg:#F3F5F4; --panel:#FFFFFF; --panel2:#F7F9F8; --line:#E1E6E4;
+    --txt:#16211D; --dim:#61706B; --acc:#0F6E56; --acc-soft:#E1F5EE; --acc-ink:#04342C;
+    --ok:#27500A; --ok-soft:#EAF3DE; --warn:#854F0B; --warn-soft:#FAEEDA; --bad:#A32D2D; --bad-soft:#FCEBEB;
+    --radius:16px;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
   html,body{height:100%;}
-  body{font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--txt);
-    display:flex; flex-direction:column;}
-  header{padding:14px 16px 10px; display:flex; align-items:center; gap:10px;}
-  header h1{font-size:19px; letter-spacing:1px;}
-  header h1 span{color:var(--acc);}
-  .badge{font-size:10px; background:var(--panel2); border:1px solid var(--line); color:var(--dim);
-    border-radius:20px; padding:2px 8px;}
-  #netdot{width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:auto;}
-  #netdot.off{background:var(--dim);}
-  main{flex:1; overflow-y:auto; padding:0 12px 90px;}
-  nav{position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--panel);
-    border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom);}
-  nav button{flex:1; background:none; border:none; color:var(--dim); padding:12px 0 10px;
-    font-size:12px; cursor:pointer;}
-  nav button.active{color:var(--acc); font-weight:700;}
-  .card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin:12px 0;}
-  .card h2{font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--acc); margin-bottom:10px;}
-  table{width:100%; border-collapse:collapse; font-size:13px;}
-  th{color:var(--dim); text-align:left; font-weight:600; padding:6px 6px; border-bottom:1px solid var(--line);}
-  td{padding:7px 6px; border-bottom:1px solid var(--line);}
-  td.r, th.r{text-align:right;}
-  input,select{background:var(--panel2); border:1px solid var(--line); color:var(--txt);
-    border-radius:6px; padding:8px; font-size:14px;}
-  input[type=number]{width:72px;}
-  input.price{width:90px;}
+  body{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; background:var(--bg); color:var(--txt);
+    display:flex; flex-direction:column; font-size:15px; line-height:1.4; -webkit-text-size-adjust:100%;}
+
+  /* ---- top bar ---- */
+  header{padding:12px 16px; display:flex; align-items:center; gap:10px; background:var(--panel); border-bottom:1px solid var(--line);}
+  .logo{width:32px; height:32px; border-radius:10px; background:var(--acc); display:flex; align-items:center; justify-content:center; flex:none;}
+  .logo svg{width:18px; height:18px; stroke:#E1F5EE; fill:none; stroke-width:2;}
+  header h1{font-size:18px; font-weight:600; letter-spacing:.2px;}
+  #netdot{margin-left:auto; font-size:12px; color:var(--ok); background:var(--ok-soft); border-radius:999px; padding:4px 10px;}
+  #netdot::after{content:"Online";}
+  #netdot.off{color:var(--warn); background:var(--warn-soft);}
+  #netdot.off::after{content:"Offline";}
+
+  /* ---- page ---- */
+  main{flex:1; overflow-y:auto; padding:0 14px 96px;}
+  .cols{display:flex; flex-direction:column; max-width:1120px; margin:0 auto;}
+  .col{display:contents;}
+  section[hidden]{display:none;}
+  #tab-projects, #tab-prices{max-width:720px; margin:0 auto;}
+
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:14px 0 0;}
+  .card h2{font-size:12px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; color:var(--dim); margin-bottom:12px;}
+  .card h2 .tag{text-transform:none; letter-spacing:0; font-weight:400;}
+  .tag{font-size:12px; color:var(--dim);}
+  .hint{font-size:12px; color:var(--dim); margin-top:8px;}
+  .field{display:flex; flex-direction:column; gap:4px; flex:1 1 0; min-width:0;}
+  .field > span{font-size:12px; color:var(--dim);}
+  .row{display:flex; gap:10px; align-items:flex-end; margin-top:12px; flex-wrap:wrap;}
+  .empty{color:var(--dim); font-size:13px; padding:14px 4px; text-align:center;}
+
+  /* order of the cards on a phone (one column) */
+  .summary{order:0;} .c-job{order:1;} .c-lines{order:2;} .c-glass{order:3;} .c-labor{order:4;} .c-bom{order:5;}
+  .c-check{order:6;} #docCard{order:7;} .c-save{order:8;}
+
+  /* ---- inputs ---- */
+  input,select{background:var(--panel); border:1px solid #CBD3D0; color:var(--txt); border-radius:10px; padding:10px 12px;
+    font-size:16px; font-family:inherit; min-height:44px; width:100%;}
+  input:focus,select:focus{outline:2px solid var(--acc); outline-offset:1px; border-color:var(--acc);}
+  input::placeholder{color:#98A5A0;}
+  input[type=number]{width:88px;}
+  input[type=checkbox]{width:20px; height:20px; min-height:0; accent-color:var(--acc); flex:none;}
+  input.price{width:104px; text-align:right;}
   input.wide{width:100%;}
-  button.btn{background:var(--acc); color:#062033; border:none; border-radius:8px; padding:10px 14px;
-    font-weight:700; cursor:pointer; font-size:14px;}
-  button.ghost{background:transparent; color:var(--acc); border:1px solid var(--acc);}
-  button.danger{background:transparent; color:var(--bad); border:1px solid var(--bad);}
-  .row{display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap;}
-  .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0;}
-  .kpi{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:10px;}
-  .kpi .l{color:var(--dim); font-size:10px; text-transform:uppercase; letter-spacing:.5px;}
-  .kpi .v{font-size:16px; font-weight:700; margin-top:3px;}
-  .margin-box{border-radius:8px; padding:12px; margin-top:10px; font-size:13px; border:1px solid;}
-  .safe{background:rgba(76,175,125,.12); border-color:var(--ok); color:var(--ok);}
-  .unsafe{background:rgba(224,108,95,.12); border-color:var(--bad); color:var(--bad);}
-  .del{background:none; border:none; color:var(--bad); cursor:pointer; font-size:15px;}
-  .listrow{display:flex; align-items:center; gap:8px; padding:10px 4px; border-bottom:1px solid var(--line);}
+  td input, td select{width:auto;}
+  td input.wide{width:100%;}
+
+  /* ---- buttons ---- */
+  button{font-family:inherit;}
+  button.btn{background:var(--acc); color:#fff; border:1px solid var(--acc); border-radius:12px; padding:11px 16px;
+    font-weight:600; cursor:pointer; font-size:15px; min-height:44px;}
+  button.ghost{background:var(--panel); color:var(--acc); border:1px solid #B9C7C2;}
+  button.danger{background:var(--panel); color:var(--bad); border:1px solid #E7BDBD;}
+  button.ghost, button.danger{border-radius:12px; padding:11px 16px; font-weight:600; cursor:pointer; font-size:15px; min-height:44px;}
+  .filebtn{display:inline-flex; align-items:center; justify-content:center; background:var(--panel); color:var(--acc); border:1px solid #B9C7C2; border-radius:12px;
+    padding:11px 16px; font-weight:600; cursor:pointer; font-size:15px; min-height:44px;}
+  .filebtn.block, button.block{display:flex; width:100%;}
+  button.chip{background:var(--panel); color:var(--txt); border:1px solid #CBD3D0; border-radius:999px; padding:8px 14px; font-size:13px; cursor:pointer; min-height:36px;}
+  button.chip:active{background:var(--acc-soft);}
+  .del, .edit{background:none; border:none; cursor:pointer; font-size:17px; width:38px; height:38px; border-radius:10px;}
+  .del{color:var(--bad);} .edit{color:var(--acc);}
+  .del:active, .edit:active{background:var(--panel2);}
+
+  /* ---- tables ---- */
+  table{width:100%; border-collapse:collapse; font-size:14px;}
+  th{color:var(--dim); text-align:left; font-weight:500; font-size:12px; padding:6px 6px; border-bottom:1px solid var(--line);}
+  td{padding:9px 6px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  tr:last-child > td{border-bottom:none;}
+  td.r, th.r{text-align:right;}
+  td.pread{border-bottom:none; padding-bottom:0; font-size:13px;}
+  td.pread .billed{color:var(--dim); margin-left:8px; font-size:12px;}
+  #setsTable td:last-child:not(.pread){text-align:right; white-space:nowrap; padding-right:0;}
+
+  /* ---- price summary (stays in view on a phone) ---- */
+  .summary{position:sticky; top:0; z-index:5; background:var(--acc-soft); border-color:#BFE6D8; margin-top:10px; padding:12px 16px;
+    display:flex; align-items:center; gap:14px;}
+  .summary .big{flex:1; min-width:0;}
+  .summary .l{font-size:12px; color:var(--acc);}
+  .summary #kQuote{font-size:26px; font-weight:600; color:var(--acc-ink); line-height:1.15;}
+  .summary .small{text-align:right; font-size:12px; color:var(--acc); display:flex; flex-direction:column; gap:2px;}
+  .summary .small .num{font-weight:600; color:var(--acc-ink); font-size:14px;}
+
+  /* ---- collapsible cards ---- */
+  details.card > summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px;}
+  details.card > summary::-webkit-details-marker{display:none;}
+  details.card > summary .t{font-size:12px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; color:var(--dim);}
+  details.card > summary .s{margin-left:auto; font-size:14px; text-align:right;}
+  details.card > summary::after{content:"›"; color:var(--dim); font-size:20px; line-height:1; transform:rotate(90deg); transition:transform .15s;}
+  details.card[open] > summary::after{transform:rotate(-90deg);}
+  details.card[open] > summary{margin-bottom:12px;}
+
+  /* ---- price check ---- */
+  #offerNum{font-size:22px; font-weight:600; width:100%; min-height:52px;}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+  .verdict{border-radius:14px; padding:14px 16px; margin-top:14px; background:var(--panel2); color:var(--dim);}
+  .verdict #verdictHead{font-size:17px; font-weight:600;}
+  .verdict.safe{background:var(--ok-soft); color:var(--ok);}
+  .verdict.unsafe{background:var(--bad-soft); color:var(--bad);}
+  .verdict.warn{background:var(--warn-soft); color:var(--warn);}
+  .verdict.idle #marginBox, .verdict.has-detail #marginBox, #verdictDetail:empty{display:none;}
+  .margin-box{font-size:13px; margin-top:4px;}
+  #costWrap{margin-top:14px;}
+  #costBar{display:flex; height:10px; border-radius:5px; overflow:hidden; gap:3px; background:var(--panel2);}
+  #barMat{background:#1D9E75;} #barLab{background:#5DCAA5;} #barGls{background:#B4B2A9;}
+  #costLegend{font-size:12px; color:var(--dim); margin-top:6px;}
+  .check{display:flex; gap:10px; align-items:flex-start; font-size:13px; color:var(--txt); margin-top:14px; cursor:pointer;}
+
+  /* ---- lists ---- */
+  .listrow{display:flex; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid var(--line);}
+  .listrow:last-child{border-bottom:none;}
   .listrow .meta{flex:1; min-width:0;}
-  .listrow .meta .t{font-weight:700; font-size:14px;}
+  .listrow .meta .t{font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis;}
   .listrow .meta .s{color:var(--dim); font-size:12px; margin-top:2px;}
-  .empty{color:var(--dim); font-size:13px; padding:16px 4px; text-align:center;}
-  .tag{font-size:11px; color:var(--dim);}
+
+  /* ---- photo reading ---- */
+  .or{display:flex; align-items:center; gap:10px; color:var(--dim); font-size:12px; margin:14px 0 0;}
+  .or::before, .or::after{content:""; flex:1; height:1px; background:var(--line);}
+  #photoImg{display:block; max-width:100%; max-height:260px; border-radius:10px; margin-top:12px; border:1px solid var(--line);}
+  #photoTable{margin-top:8px;}
+  #photoTable td.pread{border-bottom:none; padding-bottom:2px;}
+  input.pnum{width:76px;}
+  .pwarn{font-size:12px; color:var(--warn); margin-top:3px;}
+  #photoNotes{margin-top:8px; white-space:pre-wrap;}
+  #photoStatus:empty, #genStatus:empty, #glassNote:empty, #projNote:empty, #backupStatus:empty, #priceUpdated:empty{display:none;}
+
+  /* ---- bottom navigation ---- */
+  nav{position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--panel);
+    border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); z-index:10;}
+  nav button{flex:1; background:none; border:none; color:var(--dim); padding:9px 0 8px; font-size:12px; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:3px;}
+  nav button svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+  nav button.active{color:var(--acc); font-weight:600;}
+
+  /* v8.9: customer quotation, laid out like a printed shop quotation */
+  .paper{background:#fff; color:#111; font-family:"Times New Roman",Times,serif; font-size:14px; line-height:1.45;
+    padding:20px 18px; margin-top:12px; border-radius:6px; border:1px solid var(--line); overflow-x:auto;}
+  .paper p{margin:10px 0;}
+  .paper .q-head{text-align:center; border-bottom:1.5px solid #111; padding-bottom:8px; margin-bottom:14px;}
+  .paper .q-name{font-size:22px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;}
+  .paper .q-line1{font-size:18px;}
+  .paper .q-contact{font-size:13px;}
+  .paper .q-title{text-align:center; font-size:19px; font-weight:700; letter-spacing:1px; margin:6px 0 10px;}
+  .paper table{font-size:14px; margin:6px 0;}
+  .paper .q-work{min-width:340px;}
+  .paper th, .paper td{color:#111; border:none; padding:5px 8px; font-size:14px;}
+  .paper .q-meta td{padding:2px 4px;}
+  .paper .q-h{font-weight:700; margin-top:14px;}
+  .paper .q-work th{background:#e6e6e6; border:1px solid #111; text-align:center; font-weight:700;}
+  .paper .q-work td{border:1px solid #111;}
+  .paper .c{text-align:center;}
+  .paper .q-sincerely{margin-top:22px;}
+  .paper .q-signline{border-top:1px solid #111; width:220px; margin:40px 0 4px;}
+  #quoteProse{font-size:14px; line-height:1.6; margin:12px 0; white-space:pre-wrap;}
+
+  /* ---- wide screens: two columns, navigation at the side ---- */
+  @media (min-width:980px){
+    main{margin-left:190px; padding:0 24px 32px;}
+    nav{top:57px; bottom:0; right:auto; width:190px; flex-direction:column; border-top:none; border-right:1px solid var(--line); padding:14px 10px;}
+    nav button{flex:none; flex-direction:row; gap:10px; font-size:14px; padding:11px 12px; border-radius:10px; justify-content:flex-start;}
+    nav button.active{background:var(--acc-soft);}
+    .cols{display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:0 22px; align-items:start;}
+    .col{display:flex; flex-direction:column;}
+    #docCard{grid-column:1 / -1;}
+    #quoteOut{max-width:760px; margin:0 auto;}
+    .paper{padding:28px 30px;}
+    .summary{position:static; display:block; padding:16px;}
+    .summary #kQuote{font-size:32px;}
+    .summary .small{flex-direction:row; justify-content:space-between; text-align:left; margin-top:6px;}
+  }
+
   @media print {
     body{background:#fff; color:#000;}
     header, nav{display:none;}
     .card{display:none;}
-    .card:has(#quoteOut){display:block; border:none;}
+    #docCard{display:block; border:none;}           /* v8.6 (#6): works without :has() too */
+    #docCard > h2{display:none;}                   /* v8.6 (#6): no app heading on paper */
+    .summary{display:none;}                        /* v8.6 (#6): no area / quoted price / total cost */
+    .c-save{display:none;}                         /* v8.6 (#6): Save / New row */
     #quoteProse{color:#000;}
     #quoteTable table, #quoteTable td, #quoteTable th{color:#000; border-color:#999;}
+    #quoteTable .paper .q-work td, #quoteTable .paper .q-work th{border-color:#111;}   /* v8.9 */
+    #quoteTable .paper{padding:0; margin:0;}                                          /* v8.9 */
     button{display:none;}
     #genStatus{display:none;}
   }
@@ -74,68 +206,96 @@
 </head>
 <body>
 <header>
-  <h1>GLA<span>SYNC</span></h1><span class="badge">PROTOTYPE</span>
+  <div class="logo"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M4 12h16"/></svg></div>
+  <h1>Glasync</h1>
   <div id="netdot" title="online/offline"></div>
 </header>
 
 <main>
   <!-- ============ ESTIMATE TAB ============ -->
   <section id="tab-estimate">
-    <div class="card">
-      <h2>Project</h2>
-      <input class="wide" id="projName" placeholder="Project name (e.g. Esperanza — 5 sliding windows)">
+   <div class="cols">
+    <div class="col">
+
+    <div class="card c-job">
+      <h2>Job</h2>
+      <label class="field"><span>Project name</span>
+        <input class="wide" id="projName" placeholder="e.g. 5 sliding windows, 2nd floor"></label>
+      <label class="field" style="margin-top:10px;"><span>Customer (printed after “To:” on the quotation)</span>
+        <input class="wide" id="custName" placeholder="Customer name"></label>
       <div class="row">
-        <select id="seriesSel"></select>
-        <label class="tag">Rate ₱/sqft</label>
-        <input type="number" id="rate" min="0" step="5" style="width:84px">
-        <select id="unitSel">
-          <option value="ft" selected>feet</option>
-          <option value="in">inches</option>
-        </select>
+        <label class="field" style="flex:1.4 1 0;"><span>Series</span><select id="seriesSel"></select></label>
+        <label class="field"><span>Rate ₱ / sq ft</span><input type="number" id="rate" min="0" step="5" style="width:100%"></label>
+        <label class="field"><span>Sizes in</span>
+          <select id="unitSel">
+            <option value="ft" selected>feet</option>
+            <option value="in">inches</option>
+            <option value="cm">cm</option>
+          </select></label>
       </div>
+      <div id="projNote" class="hint"></div>
     </div>
 
-    <div class="card">
-      <h2>Line Items</h2>
+    <div class="card c-lines">
+      <h2>Windows &amp; doors <span class="tag">· 2-panel sliding</span></h2>
       <table id="setsTable">
         <thead><tr><th id="thW">W (ft)</th><th id="thH">H (ft)</th><th>Qty</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
+      <div id="noLines" class="empty">Nothing added yet. Type a size below, or read the sizes from a photo.</div>
       <div class="row">
-        <input type="number" id="inW" placeholder="W" min="0" step="0.5">
-        <input type="number" id="inH" placeholder="H" min="0" step="0.5">
-        <input type="number" id="inQ" placeholder="Qty" value="1" min="1">
-        <button class="btn" onclick="addSet()">+ Add</button>
+        <label class="field" style="flex:1 1 100%;"><span>Label (optional)</span>
+          <input class="wide" id="inLabel" maxlength="60" placeholder="e.g. Bedroom window"></label>
+        <label class="field"><span>Width</span><input type="number" id="inW" placeholder="W" min="0" step="0.5" style="width:100%"></label>
+        <label class="field"><span>Height</span><input type="number" id="inH" placeholder="H" min="0" step="0.5" style="width:100%"></label>
+        <label class="field" style="flex:.7 1 0;"><span>Qty</span><input type="number" id="inQ" placeholder="Qty" value="1" min="1" style="width:100%"></label>
+        <button class="btn" onclick="addSet()">Add</button>
+      </div>
+      <!-- v8.11: Read measurement photo -->
+      <div class="or">or</div>
+      <div class="row">
+        <label class="filebtn block">Read sizes from a photo<input type="file" id="photoFile" accept="image/*" hidden onchange="readMeasurementPhoto(this.files[0]); this.value=''"></label>
+      </div>
+      <div class="hint">A sketch, a list or a chat screenshot. Uses AI and needs a connection; you confirm every line.</div>
+      <div id="photoStatus" class="hint"></div>
+      <div id="photoReview" hidden>
+        <img id="photoImg" alt="Photo sent for reading">
+        <div class="row">
+          <label class="field"><span>Sizes written in</span>
+          <select id="photoUnit">
+            <option value="">choose unit</option>
+            <option value="cm">cm</option>
+            <option value="mm">mm</option>
+            <option value="m">m</option>
+            <option value="in">inches</option>
+            <option value="ft">feet</option>
+          </select></label>
+        </div>
+        <table id="photoTable">
+          <thead><tr><th>Add</th><th>W</th><th>H</th><th>Qty</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div id="photoNotes" class="tag"></div>
+        <div class="row">
+          <button class="btn" onclick="addPhotoLines()">Add ticked lines</button>
+          <button class="ghost" onclick="rotatePhoto()">Rotate &amp; read again</button>
+          <button class="ghost" onclick="discardPhoto()">Discard</button>
+        </div>
       </div>
     </div>
 
-    <div class="kpis">
-      <div class="kpi"><div class="l">Billable Area</div><div class="v" id="kArea">—</div></div>
-      <div class="kpi"><div class="l">Quoted Price</div><div class="v" id="kQuote">—</div></div>
-      <div class="kpi"><div class="l">Total Cost</div><div class="v" id="kCost">—</div></div>
+    <div class="card c-glass">
+      <h2>Glass &amp; accessories</h2>
+      <label class="field"><span>Cost for the whole job (₱)</span>
+        <input type="number" id="glassCost" placeholder="not entered" min="0" step="100" style="width:100%"></label>
+      <div id="glassNote" class="hint"></div>
     </div>
 
-    <div class="card">
-      <h2>Bill of Materials</h2>
-      <table id="bomTable">
-        <thead><tr><th>Code</th><th class="r">Cuts</th><th class="r">Bars</th><th class="r">₱</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-
-    <div class="card">
-      <h2>Other Costs</h2>
+    <details class="card c-labor">
+      <summary><span class="t">Labor</span><span class="s" id="laborSum">—</span></summary>
       <table>
-        <tr><td>Glass &amp; accessories (₱, whole project)</td>
-            <td class="r"><input type="number" id="glassCost" value="0" min="0" step="100" style="width:100px"></td></tr>
-      </table>
-    </div>
-
-    <div class="card">
-      <h2>Labor <span class="tag">rates ₱/day — editable per business</span></h2>
-      <table>
-        <tr><th></th><th class="r">₱/day</th><th class="r">Workers</th></tr>
-        <tr><td>Days</td><td class="r" colspan="2"><input type="number" id="days" value="1" min="0"></td></tr>
+        <tr><th></th><th class="r">₱ / day</th><th class="r">Workers</th></tr>
+        <tr><td>Days on the job</td><td class="r" colspan="2"><input type="number" id="days" value="1" min="0"></td></tr>
         <tr><td>Skilled (Tabas)</td>
             <td class="r"><input type="number" id="skRate" value="1500" min="0" step="50" oninput="persistSettings(); render()"></td>
             <td class="r"><input type="number" id="sk" value="1" min="0"></td></tr>
@@ -146,43 +306,78 @@
             <td class="r"><input type="number" id="lbRate" value="500" min="0" step="50" oninput="persistSettings(); render()"></td>
             <td class="r"><input type="number" id="lb" value="1" min="0"></td></tr>
       </table>
-    </div>
+    </details>
 
-    <div class="card">
-      <h2>Negotiation Check</h2>
-      <div class="row">
-        <label class="tag">Offer ₱</label>
-        <input type="number" id="offerNum" placeholder="offer" style="width:130px">
+    <details class="card c-bom">
+      <summary><span class="t">Materials</span><span class="s" id="bomSum">—</span></summary>
+      <table id="bomTable">
+        <thead><tr><th>Profile</th><th class="r">Cuts</th><th class="r">Bars</th><th class="r">₱</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </details>
+
+    </div>
+    <div class="col side">
+
+    <div class="card summary">
+      <div class="big"><div class="l">Quoted price</div><div id="kQuote">—</div></div>
+      <div class="small">
+        <span><span id="kCostLabel">Total Cost</span> <span class="num" id="kCost">—</span></span>
+        <span>Billed <span class="num" id="kArea">—</span></span>
       </div>
-      <div id="marginBox" class="margin-box safe">Add line items first.</div>
     </div>
 
-    <div class="card">
-      <h2>Quotation Documents <span class="tag">AI · requires connection</span></h2>
+    <div class="card c-check">
+      <h2>Price check</h2>
+      <label class="field"><span>Customer's offer (₱)</span>
+        <input type="number" id="offerNum" placeholder="quoted price"></label>
+      <div class="chips">
+        <button class="chip" onclick="quickOffer(null)">Quoted price</button>
+        <button class="chip" onclick="quickOffer(5)">5% off</button>
+        <button class="chip" onclick="quickOffer(10)">10% off</button>
+      </div>
+      <div id="verdict" class="verdict idle">
+        <div id="verdictHead">Add a window or door to start</div>
+        <div id="verdictDetail" class="margin-box"></div>
+        <div id="marginBox" class="margin-box safe">Add line items first.</div>
+      </div>
+      <div id="costWrap" hidden>
+        <div id="costBar"></div>
+        <div id="costLegend"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="useOffer"><span>Print this offer as the agreed price on the customer quotation</span></label>
+    </div>
+
+    <div class="row c-save" style="margin:14px 0 0;">
+      <button class="btn" onclick="saveProject()" style="flex:1 1 0;">Save project</button>
+      <button class="ghost" onclick="clearEstimate()" style="flex:1 1 0;">New estimate</button>
+    </div>
+
+    </div>
+
+    <div class="card" id="docCard">
+      <h2>Documents</h2>
       <div class="row" style="margin-top:0;">
-        <button class="btn" id="genCust" onclick="generateDoc('customer')">Customer Quotation</button>
-        <button class="ghost" id="genOwn" onclick="generateDoc('owner')">Owner Brief</button>
+        <button class="btn" id="genCust" onclick="generateDoc('customer')" style="flex:1 1 220px;">Customer quotation</button>
+        <button class="ghost" id="genOwn" onclick="generateDoc('owner')" style="flex:1 1 220px;">Owner brief (AI)</button>
       </div>
-      <div id="genStatus" class="tag" style="margin-top:8px;"></div>
+      <div id="genStatus" class="hint"></div>
       <div id="quoteOut" hidden>
-        <div id="quoteProse" style="font-size:14px; line-height:1.6; margin:12px 0; white-space:pre-wrap;"></div>
+        <div id="quoteProse"></div>
         <div id="quoteTable"></div>
         <div class="row">
-          <button class="ghost" onclick="window.print()">🖨 Print / PDF</button>
+          <button class="ghost block" onclick="window.print()">Print or save as PDF</button>
         </div>
       </div>
     </div>
 
-    <div class="row" style="margin:16px 0;">
-      <button class="btn" onclick="saveProject()">💾 Save Project</button>
-      <button class="ghost" onclick="clearEstimate()">New / Clear</button>
-    </div>
+   </div>
   </section>
 
   <!-- ============ PROJECTS TAB ============ -->
   <section id="tab-projects" hidden>
     <div class="card">
-      <h2>Saved Projects</h2>
+      <h2>Saved projects</h2>
       <div id="projList"></div>
     </div>
   </section>
@@ -190,41 +385,78 @@
   <!-- ============ PRICES TAB ============ -->
   <section id="tab-prices" hidden>
     <div class="card">
-      <h2>Material Prices <span class="tag">₱ per 21-ft stock bar</span></h2>
-      <div class="row" style="margin:0 0 8px;">
-        <select id="priceSeriesSel"></select>
-      </div>
+      <h2>Material prices <span class="tag">· ₱ per 21-ft bar</span></h2>
+      <label class="field" style="margin-bottom:8px;"><span>Series</span><select id="priceSeriesSel"></select></label>
       <table id="priceTable">
-        <thead><tr><th>Profile</th><th class="r">₱/bar</th></tr></thead>
+        <thead><tr><th>Profile</th><th class="r">₱ / bar</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="tag" style="margin-top:8px;" id="priceUpdated"></div>
+      <div class="hint" id="priceUpdated"></div>
     </div>
     <div class="card">
-      <h2>Series Rates <span class="tag">₱ per sqft</span></h2>
+      <h2>Series rates <span class="tag">· ₱ per sq ft</span></h2>
       <table id="rateTable">
-        <thead><tr><th>Series</th><th class="r">₱/sqft</th></tr></thead>
+        <thead><tr><th>Series</th><th class="r">₱ / sq ft</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <div class="card">
-      <h2>Settings</h2>
-      <table>
-        <tr><td>Cut reduction (in) — cut-list annotation only, not used in estimation</td>
-            <td class="r"><input type="number" id="reduction" value="0" min="0" step="0.5" oninput="persistSettings()"></td></tr>
-        <tr><td>AI endpoint URL</td>
-            <td class="r"><input class="wide" id="aiUrl" placeholder="https://...workers.dev" onchange="persistSettings()" style="width:100%; max-width:220px;"></td></tr>
-      </table>
+      <h2>Glass &amp; accessories allowance <span class="tag">· optional</span></h2>
+      <label class="field"><span>₱ per billable sq ft</span>
+        <input type="number" id="glassRate" placeholder="none" min="0" step="5" onchange="persistSettings().then(render)" style="width:100%"></label>
+      <div class="hint">Used on a job when its glass &amp; accessories cost is left blank. A typed cost always wins.</div>
+    </div>
+    <div class="card">
+      <h2>Quotation details <span class="tag">· printed on every customer quotation</span></h2>
+      <label class="field"><span>Business name</span><input class="wide" id="bizName" placeholder="your business name" onchange="persistSettings()"></label>
+      <label class="field" style="margin-top:10px;"><span>Line under the name</span><input class="wide" id="bizLine" placeholder="e.g. Glass and Aluminum Supply" onchange="persistSettings()"></label>
+      <label class="field" style="margin-top:10px;"><span>Contact number</span><input class="wide" id="bizContact" placeholder="e.g. 09XX-XXX-XXXX" onchange="persistSettings()"></label>
+      <div class="row">
+        <label class="field"><span>Signed by</span><input class="wide" id="signName" placeholder="name under the signature line" onchange="persistSettings()"></label>
+        <label class="field"><span>Position</span><input class="wide" id="signTitle" placeholder="e.g. Manager" onchange="persistSettings()"></label>
+      </div>
+      <label class="field" style="margin-top:10px; max-width:160px;"><span>Down payment (%)</span><input type="number" id="downPct" value="50" min="0" max="100" step="5" onchange="persistSettings()" style="width:100%"></label>
+    </div>
+    <div class="card">
+      <h2>AI connection <span class="tag">· for photo reading and the owner brief</span></h2>
+      <label class="field"><span>AI endpoint address</span><input class="wide" id="aiUrl" placeholder="https://...workers.dev" onchange="persistSettings()"></label>
+      <label class="field" style="margin-top:10px;"><span>Access key (optional — must match the key set on the endpoint)</span><input class="wide" id="aiKey" type="password" autocomplete="off" placeholder="none" onchange="persistSettings()"></label>
+    </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <div class="hint" style="margin-top:0;">Prices, rates, projects and settings in one file. The AI access key is not included.</div>
+      <div class="row">
+        <button class="ghost" onclick="exportBackup()" style="flex:1 1 0;">Export</button>
+        <label class="filebtn" style="flex:1 1 0;">Import<input type="file" id="importFile" accept=".json,application/json" hidden onchange="importBackup(this.files[0]); this.value=''"></label>
+      </div>
+      <div class="hint" id="backupStatus"></div>
     </div>
   </section>
 </main>
 
 <nav>
-  <button id="nav-estimate" class="active" onclick="showTab('estimate')">Estimate</button>
-  <button id="nav-projects" onclick="showTab('projects')">Projects</button>
-  <button id="nav-prices" onclick="showTab('prices')">Prices</button>
+  <button id="nav-estimate" class="active" onclick="showTab('estimate')"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></svg>Estimate</button>
+  <button id="nav-projects" onclick="showTab('projects')"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</button>
+  <button id="nav-prices" onclick="showTab('prices')"><svg viewBox="0 0 24 24"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><path d="M8 8h.01"/></svg>Prices</button>
 </nav>
 
-<script src="app.js"></script>
+<!-- v8.13: the storage library (Dexie 3.2.4) loads from this folder when dexie.js is there,
+     otherwise from the internet as before; the app starts only once it is loaded. -->
+<script>
+(function(){
+  function load(src, ok, fail){ var s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=fail; document.head.appendChild(s); }
+  function start(){ load("app.js"); }
+  function fromWeb(){
+    load("https://unpkg.com/dexie@3.2.4/dist/dexie.js", function(){ if(window.Dexie) start(); else failed(); }, failed);
+  }
+  function failed(){
+    document.getElementById("verdict").className="verdict unsafe";
+    document.getElementById("verdictHead").textContent="The app could not start";
+    document.getElementById("marginBox").className="margin-box unsafe";
+    document.getElementById("marginBox").textContent="The app could not load its storage library. Connect to the internet once and reopen the app.";
+  }
+  load("dexie.js", function(){ if(window.Dexie) start(); else fromWeb(); }, fromWeb);
+})();
+</script>
 </body>
 </html>
