@@ -194,7 +194,7 @@
   .vrange .fill{position:absolute; left:0; top:0; bottom:0; border-radius:5px; background:currentColor; opacity:.3;}
   .vrange .mark{position:absolute; top:-4px; width:4px; height:18px; margin-left:-2px; border-radius:2px; background:currentColor;}
   .vrange .ends{display:flex; justify-content:space-between; gap:8px; font-size:11px; margin-top:5px; opacity:.9;}
-  .verdict.has-fig #verdictDetail{margin-top:8px;}
+  .verdict.has-fig #verdictDetail{margin-top:8px;}   /* v8.27: "Show details" folds the bar, the discount line and the cost breakdown */ .vmore > summary{list-style:none; cursor:pointer; display:inline-flex; align-items:center; gap:6px; min-height:36px; margin-top:6px; font-size:13px; font-weight:600;} .vmore > summary::-webkit-details-marker{display:none;} .vmore > summary::after{content:"\203A"; font-size:18px; line-height:1; transform:rotate(90deg); transition:transform .15s;} .vmore[open] > summary::after{transform:rotate(-90deg);} .vmore .vhide, .vmore[open] .vshow{display:none;} .vmore[open] .vhide{display:inline;}
   .costcap{font-size:11px; font-weight:600; letter-spacing:.5px; text-transform:uppercase; color:var(--dim); margin-bottom:6px;}
   #projSearch{margin-bottom:8px;}
   .mhead{font-size:11px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; color:var(--dim); margin:14px 2px 4px;}
@@ -276,7 +276,7 @@
       <h2>Job</h2>
       <label class="field"><span>Project name</span>
         <input class="wide" id="projName" placeholder="e.g. 5 sliding windows, 2nd floor"></label>
-      <label class="field" style="margin-top:10px;"><span>Customer (printed after “To:” on the quotation)</span>
+      <label class="field" style="margin-top:10px;"><span>Customer</span>
         <input class="wide" id="custName" placeholder="Customer name"></label>
       <div class="row">
         <label class="field" style="flex:1.4 1 0;"><span>Series</span><select id="seriesSel"></select></label>
@@ -297,7 +297,7 @@
         <thead><tr><th id="thW">W (ft)</th><th id="thH">H (ft)</th><th>Qty</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
-      <div id="noLines" class="empty">Nothing added yet. Type a size below, or read the sizes from a photo.</div>
+      <div id="noLines" class="empty">No windows yet. Enter a size or read a photo.</div>
       <div class="row">
         <label class="field" style="flex:1 1 100%;"><span>Label (optional)</span>
           <input class="wide" id="inLabel" maxlength="60" placeholder="e.g. Bedroom window"></label>
@@ -306,13 +306,13 @@
         <label class="field" style="flex:.7 1 0;"><span>Qty</span><input type="number" id="inQ" placeholder="Qty" value="1" min="1" style="width:100%"></label>
         <button class="btn" id="addBtn" onclick="addSet()">Add</button>
       </div>
-      <div id="editHint" class="hint" hidden>Editing <span id="editNo"></span> — change the boxes, then press Update. <button class="chip" onclick="cancelEdit()">Cancel</button></div>
+      <div id="editHint" class="hint" hidden>Editing <span id="editNo"></span>. Change the sizes, then Update. <button class="chip" onclick="cancelEdit()">Cancel</button></div>
       <!-- v8.11: Read measurement photo -->
       <div class="or">or</div>
       <div class="row">
         <label class="filebtn block">Read sizes from a photo<input type="file" id="photoFile" accept="image/*" hidden onchange="readMeasurementPhoto(this.files[0]); this.value=''"></label>
       </div>
-      <div class="hint">A sketch, a list or a chat screenshot. The photo is sent to an outside AI service (Anthropic) to read the sizes, so it needs a connection; you confirm every line.</div>
+      <div class="hint">Sketch, list or chat screenshot. Needs internet; sent to Anthropic's AI. You check every line.</div>
       <div id="photoStatus" class="hint"></div>
       <div id="photoReview" hidden>
         <img id="photoImg" alt="Photo sent for reading">
@@ -343,7 +343,7 @@
 
     <div class="card c-glass">
       <h2>Glass &amp; accessories</h2>
-      <label class="field"><span>Cost for the whole job (₱)</span>
+      <label class="field"><span>Glass cost (₱)</span>
         <input type="number" id="glassCost" placeholder="not entered" min="0" step="100" style="width:100%"></label>
       <div id="glassNote" class="hint"></div>
     </div>
@@ -352,7 +352,7 @@
       <summary><span class="t">Labor</span><span class="s" id="laborSum">—</span></summary>
       <table>
         <tr><th></th><th class="r">₱ / day</th><th class="r">Workers</th></tr>
-        <tr><td>Days on the job</td><td class="r" colspan="2"><input type="number" id="days" value="1" min="0"></td></tr>
+        <tr><td>Days</td><td class="r" colspan="2"><input type="number" id="days" value="1" min="0"></td></tr>
         <tr><td>Skilled (Tabas)</td>
             <td class="r"><input type="number" id="skRate" value="1500" min="0" step="50" oninput="persistSettings(); render()"></td>
             <td class="r"><input type="number" id="sk" value="1" min="0"></td></tr>
@@ -377,39 +377,39 @@
     <div class="col side">
 
     <div class="card summary">
-      <div class="big"><div class="l">Quoted price</div><div id="kQuote">—</div></div>
+      <div class="big"><div class="l">Quote</div><div id="kQuote">—</div></div>
       <div class="small">
-        <span><span id="kCostLabel">Total cost</span> <span class="num" id="kCost">—</span></span>
+        <span><span id="kCostLabel">Cost</span> <span class="num" id="kCost">—</span></span>
         <span>Billed <span class="num" id="kArea">—</span></span>
       </div>
     </div>
 
     <div class="card c-check">
       <h2>Price check</h2>
-      <label class="field"><span>Customer's offer (₱)</span>
-        <input type="number" id="offerNum" placeholder="quoted price"></label>
+      <label class="field"><span>Offer (₱)</span>
+        <input type="number" id="offerNum" placeholder="same as quote"></label>
       <div class="chips">
-        <button class="chip" onclick="quickOffer(null)">Quoted price</button>
+        <button class="chip" onclick="quickOffer(null)">No discount</button>
         <button class="chip" onclick="quickOffer(5)">5% off</button>
         <button class="chip" onclick="quickOffer(10)">10% off</button>
       </div>
       <div id="verdict" class="verdict idle">
-        <div id="verdictHead">Add a window or door to start</div>
-        <div id="verdictFig" class="vfig" hidden></div>
+        <div id="verdictHead">Add a window or door</div>
+        <div id="verdictFig" class="vfig" hidden></div><details id="vMore" class="vmore" hidden><summary><span class="vshow">Show details</span><span class="vhide">Hide details</span></summary>
         <div id="vRange" class="vrange" hidden><div class="track" id="vTrack"></div><div class="ends"><span id="vLo"></span><span id="vHi"></span></div></div>
         <div id="verdictDetail" class="margin-box"></div>
-        <div id="marginBox" class="margin-box safe">Add line items first.</div>
+        <div id="costWrap" hidden>
+          <div class="costcap">Cost breakdown</div>
+          <div id="costBar"></div>
+          <div id="costLegend"></div>
+        </div></details>
+        <div id="marginBox" class="margin-box safe">Add a window or door</div>
       </div>
-      <div id="costWrap" hidden>
-        <div class="costcap">Cost breakdown</div>
-        <div id="costBar"></div>
-        <div id="costLegend"></div>
-      </div>
-      <label class="check"><input type="checkbox" id="useOffer"><span>Print this offer as the agreed price on the customer quotation</span></label>
+      <label class="check"><input type="checkbox" id="useOffer"><span>Put this price on the quotation</span></label>
     </div>
 
     <div class="row c-save" style="margin:14px 0 0;">
-      <button class="btn" onclick="saveProject()" style="flex:1 1 0;">Save project</button>
+      <button class="btn" onclick="saveProject()" style="flex:1 1 0;">Save</button>
       <button class="ghost" onclick="newEstimate()" style="flex:1 1 0;">New estimate</button>
     </div>
 
@@ -457,8 +457,8 @@
       </table>
       <div class="hint" id="priceUpdated"></div>
       <div class="field" style="margin-top:14px;"><span>Leftover aluminum</span>
-        <label class="check" style="margin-top:6px;"><input type="radio" name="barCost" id="barWhole" value="whole" onchange="setBarCost('whole')" checked><span>Charge each job for the whole bars it needs</span></label>
-        <label class="check" style="margin-top:8px;"><input type="radio" name="barCost" id="barLength" value="length" onchange="setBarCost('length')"><span>Charge each job only for the length it uses (we reuse leftover pieces)</span></label>
+        <label class="check" style="margin-top:6px;"><input type="radio" name="barCost" id="barWhole" value="whole" onchange="setBarCost('whole')" checked><span>Charge whole bars</span></label>
+        <label class="check" style="margin-top:8px;"><input type="radio" name="barCost" id="barLength" value="length" onchange="setBarCost('length')"><span>Charge length used (we reuse leftovers)</span></label>
       </div>
     </div>
     <div class="card">
@@ -472,10 +472,10 @@
       <h2>Glass &amp; accessories allowance <span class="tag">· optional</span></h2>
       <label class="field"><span>₱ per billable sq ft</span>
         <input type="number" id="glassRate" placeholder="none" min="0" step="5" onchange="setGlassRate()" style="width:100%"></label>
-      <div class="hint">Used on a job when its glass &amp; accessories cost is left blank. A typed cost always wins.</div>
+      <div class="hint">Used when a job's glass cost is blank.</div>
     </div>
     <div class="card">
-      <h2>Quotation details <span class="tag">· printed on every customer quotation</span></h2>
+      <h2>Quotation details <span class="tag">· on every quotation</span></h2>
       <label class="field"><span>Business name</span><input class="wide" id="bizName" placeholder="your business name" onchange="persistSettings()"></label>
       <label class="field" style="margin-top:10px;"><span>Line under the name</span><input class="wide" id="bizLine" placeholder="e.g. Glass and Aluminum Supply" onchange="persistSettings()"></label>
       <label class="field" style="margin-top:10px;"><span>Contact number</span><input class="wide" id="bizContact" placeholder="e.g. 09XX-XXX-XXXX" onchange="persistSettings()"></label>
@@ -488,11 +488,11 @@
     <div class="card">
       <h2>AI connection <span class="tag">· for photo reading and the owner brief</span></h2>
       <label class="field"><span>AI endpoint address</span><input class="wide" id="aiUrl" placeholder="https://...workers.dev" onchange="persistSettings()"></label>
-      <label class="field" style="margin-top:10px;"><span>Access key (optional — must match the key set on the endpoint)</span><input class="wide" id="aiKey" type="password" autocomplete="off" placeholder="none" onchange="persistSettings()"></label>
+      <label class="field" style="margin-top:10px;"><span>Access key (optional)</span><input class="wide" id="aiKey" type="password" autocomplete="off" placeholder="none" onchange="persistSettings()"></label>
     </div>
     <div class="card">
       <h2>Backup</h2>
-      <div class="hint" style="margin-top:0;">Prices, rates, projects and settings in one file. The AI access key is not included.</div>
+      <div class="hint" style="margin-top:0;">Prices, rates, projects and settings in one file (not the AI key).</div>
       <div class="row">
         <button class="ghost" onclick="exportBackup()" style="flex:1 1 0;">Export</button>
         <label class="filebtn" style="flex:1 1 0;">Import<input type="file" id="importFile" accept=".json,application/json" hidden onchange="importBackup(this.files[0]); this.value=''"></label>
@@ -527,9 +527,9 @@
   }
   function failed(){
     document.getElementById("verdict").className="verdict unsafe";
-    document.getElementById("verdictHead").textContent="The app could not start";
+    document.getElementById("verdictHead").textContent="App can't start";
     document.getElementById("marginBox").className="margin-box unsafe";
-    document.getElementById("marginBox").textContent="The app could not load its storage library. Connect to the internet once and reopen the app.";
+    document.getElementById("marginBox").textContent="Can't load storage. Connect to the internet once, then reopen the app.";
   }
   load("dexie.js", function(){ if(window.Dexie) start(); else fromWeb(); }, fromWeb);
 })();

@@ -104,12 +104,12 @@
    or series change no longer rewrites what was typed (a typed rate is kept
    unless the owner answers Yes). The estimate on screen is kept on the
    phone and comes back by itself after a restart. Saved and imported lines
-   get the same checks as Add, with the line named; cm and inches cut alike.
+   get the same checks as Add, with the line named; cm and inches cut alike. v8.27: the price check is simpler: the cost-to-quote bar, the discount line and the cost breakdown fold under "Show details", in plainer words. v8.28: shorter, plainer words everywhere, after common app wording (Jobber, Joist, Shopify) and the UK government's rules for error messages.
    v7: input sanitization, guarded formatting, fast exact-FFD bar
    packing, quantity caps — hardening against invalid/extreme inputs.
    ===================================================================== */
 
-const APP_VERSION = "v8.26";   // v8.19: shown on screen and in the records kept for the trial; same as the cache name in sw.js
+const APP_VERSION = "v8.28";   // v8.19: shown on screen and in the records kept for the trial; same as the cache name in sw.js
 const STOCK = 252; // 21 ft, confirmed (practitioner)
 const PARTS = [
   ["HAMBA","Hamba (frame)",4,"HW"],   // 1¾×3 profile for 798, 1¾×4 for 900
@@ -258,7 +258,7 @@ async function restoreDraft(){
     else savedSig="";   // its saved copy is gone, so what is on screen is not saved anywhere
   }
   render();
-  if(unsavedWork()) document.getElementById("projNote").textContent="The estimate you were working on is back. It has not been saved yet.";
+  if(unsavedWork()) document.getElementById("projNote").textContent="Unsaved estimate restored.";
 }
 
 async function activePrices(seriesId){
@@ -278,7 +278,7 @@ async function seriesChanged(){
   const typed = String(document.getElementById("rate").value).trim();
   let useNew = true;
   if(s && old && old.id!==s.id && typed!=="" && typed!==String(old.rate) && typed!==String(s.rate))
-    useNew = await askYesNo(s.label+"'s rate is \u20b1"+s.rate.toLocaleString("en-US")+" a sq ft. Use it instead of the \u20b1"+typed+" typed for this job?");
+    useNew = await askYesNo("Use "+s.label+"'s rate (\u20b1"+s.rate.toLocaleString("en-US")+"/sq ft) instead of \u20b1"+typed+"?");
   if(useNew) document.getElementById("rate").value = s ? s.rate : 0;
   activeSeries = sid;
   prices = (await activePrices(sid)).map;
@@ -324,7 +324,7 @@ async function persistSettings(){
 async function setDownPct(){
   if(downPctValue()===null){
     const r=await db.settings.get("downPct");
-    alert("Type a down payment from 0 to 100%. The old value was kept.");
+    alert("Down payment must be 0 to 100%. Old value kept.");
     document.getElementById("downPct").value = (r && typeof r.value==="number" && r.value>=0 && r.value<=100) ? r.value : 50;
     return;
   }
@@ -335,7 +335,7 @@ async function setDownPct(){
 async function setGlassRate(){
   const el=document.getElementById("glassRate"), t=String(el.value).trim(), x=+t;
   if(t!=="" && !(isFinite(x) && x>=0 && x<=1e6)){
-    alert("Type an allowance from \u20b10 to \u20b11,000,000 per sq ft, or leave it blank for none. The old allowance was kept.");
+    alert("Allowance must be \u20b10 to \u20b11,000,000 per sq ft, or blank. Old value kept.");
     el.value = glassPerSqft===null ? "" : glassPerSqft;
     return;
   }
@@ -385,15 +385,15 @@ function num(v, max){ const x=+v; return (isFinite(x)&&x>=0) ? Math.min(x, max||
 // cost: the check never says Safe until it is filled in.
 const BOX_RULES = {
   rate:     {name:"Rate \u20b1 / sq ft",          max:1e7,  peso:true},
-  days:     {name:"Days on the job",              max:1e4},
+  days:     {name:"Days",              max:1e4},
   sk:       {name:"Skilled workers",              max:1e3,  whole:true},
   ss:       {name:"Semi-skilled workers",         max:1e3,  whole:true},
   lb:       {name:"Laborers",                     max:1e3,  whole:true},
   skRate:   {name:"Skilled \u20b1 / day",          max:1e6,  peso:true},
   ssRate:   {name:"Semi-skilled \u20b1 / day",     max:1e6,  peso:true},
   lbRate:   {name:"Laborer \u20b1 / day",          max:1e6,  peso:true},
-  glassCost:{name:"Glass & accessories cost",     max:1e9,  peso:true},
-  offerNum: {name:"Customer's offer",             max:1e12, peso:true},
+  glassCost:{name:"Glass cost",     max:1e9,  peso:true},
+  offerNum: {name:"Offer",             max:1e12, peso:true},
 };
 const LABOR_IDS = ["days","sk","ss","lb","skRate","ssRate","lbRate"];
 // {v}: a number the job can have; {blank}: nothing typed; {bad}: why the number is refused
@@ -401,10 +401,10 @@ function boxValue(id){
   const r=BOX_RULES[id], t=String(document.getElementById(id).value).trim();
   if(t==="") return {blank:true};
   const x=+t;
-  if(!isFinite(x)) return {bad:r.name+" must be a number."};
-  if(x<0) return {bad:r.name+" cannot be negative (it says "+t+")."};
-  if(r.whole && !Number.isInteger(x)) return {bad:r.name+" must be a whole number (it says "+t+")."};
-  if(x>r.max) return {bad:r.name+" can be at most "+(r.peso ? "\u20b1" : "")+r.max.toLocaleString("en-US")+" (it says "+t+")."};
+  if(!isFinite(x)) return {bad:r.name+" must be a number"};
+  if(x<0) return {bad:r.name+" must be 0 or more"};
+  if(r.whole && !Number.isInteger(x)) return {bad:r.name+" must be a whole number"};
+  if(x>r.max) return {bad:r.name+" must be "+(r.peso ? "\u20b1" : "")+r.max.toLocaleString("en-US")+" or less"};
   return {v:x};
 }
 // what a box holds, for saving: a blank box as null, anything else as the number typed (even a refused one)
@@ -412,9 +412,9 @@ function boxRaw(id){ const t=String(document.getElementById(id).value).trim(); r
 function boxError(message, where){ const e=new Error(message); e.where=where; return e; }
 // v8.26 (M4): what Add would refuse in a line, or null
 function lineProblem(s){
-  if(!(typeof s.w==="number" && isFinite(s.w) && s.w>0 && typeof s.h==="number" && isFinite(s.h) && s.h>0)) return "a width and a height above 0 are needed.";
-  if(exactIn(s.w)>STOCK || exactIn(s.h)>STOCK) return "a side is longer than 21 ft (it is "+dimNum(s.w)+" \u00d7 "+dimNum(s.h)+" "+unit()+"), and every piece is cut from one 21-ft stock bar.";
-  if(s.q>10000) return "it has "+s.q.toLocaleString("en-US")+" sets, and a line can have at most 10,000. Split it into several lines.";
+  if(!(typeof s.w==="number" && isFinite(s.w) && s.w>0 && typeof s.h==="number" && isFinite(s.h) && s.h>0)) return "width and height must be more than 0.";
+  if(exactIn(s.w)>STOCK || exactIn(s.h)>STOCK) return "a side is over 21 ft ("+dimNum(s.w)+" \u00d7 "+dimNum(s.h)+" "+unit()+").";
+  if(s.q>10000) return "quantity must be 10,000 or less ("+s.q.toLocaleString("en-US")+").";
   return null;
 }
 // v8.26: the parts of the cost not entered yet, for "Cost before labor and glass" and the like
@@ -441,10 +441,10 @@ function barsNeeded(cuts){
   // Exact first-fit-decreasing, batched per bar for identical lengths.
   // Verified equivalent to per-piece FFD (canonical scenario + 300 random
   // cases) while handling very large projects without freezing.
-  if(cuts.length > 500000) throw new Error("Project too large to compute in one estimate — split it into smaller batches.");
+  if(cuts.length > 500000) throw new Error("Job too large. Split it.");
   const counts = new Map();
   for(const c of cuts){
-    if(c > STOCK) throw new Error("A required cut ("+(c/12).toFixed(1)+" ft) exceeds the 21-ft stock bar. Check dimensions and the unit setting.");
+    if(c > STOCK) throw new Error("A cut is over 21 ft ("+(c/12).toFixed(1)+" ft). Check sizes and unit.");
     counts.set(c, (counts.get(c)||0)+1);
   }
   const lens = [...counts.keys()].sort((a,b)=>b-a);
@@ -472,17 +472,17 @@ function compute(){
   // refuses fractions; this guards projects saved before that check existed.
   sets.forEach((s,i)=>{
     if(!(Number.isInteger(s.q) && s.q>=1))
-      throw boxError("Line "+(i+1)+" has a quantity of "+s.q+". Quantities must be whole numbers of sets \u2014 delete that line and add it again.", "sizes");
+      throw boxError("Line "+(i+1)+": quantity must be a whole number ("+s.q+"). Delete it and add it again.", "sizes");
     // v8.26 (M4): every line is checked as Add checks it, with the line named, so a line saved by an older
     // version, or brought in by a backup, is never priced and never blanks the estimate without saying which
     const p=lineProblem(s);
-    if(p) throw boxError("Line "+(i+1)+(s.label ? " ("+s.label+")" : "")+": "+p+" Edit or delete that line.", "sizes");
+    if(p) throw boxError("Line "+(i+1)+(s.label ? " ("+s.label+")" : "")+": "+p+" Edit or delete it.", "sizes");
   });
   // v8.26 (C1, M5, L4): the rate, the labor and the glass cost are read through boxValue(), so a
   // number the job cannot have stops the check with the box named instead of counting as 0
   const R=boxValue("rate");
   if(R.bad) throw boxError(R.bad, "rate");
-  if(R.blank) throw boxError("Type the rate per sq ft for this job (Rate \u20b1 / sq ft).", "rate");
+  if(R.blank) throw boxError("Enter the rate per sq ft", "rate");
   const rate=R.v;
   const lab={}, laborMissing=[];
   for(const id of LABOR_IDS){
@@ -514,7 +514,7 @@ function compute(){
     const charged = barCost==="length" ? cuts.reduce((t,c)=>t+c,0)/STOCK : bars;
     // v8.26 (M4): a missing price is refused with the profile named; before, it was counted as ₱0
     const pr=prices[code];
-    if(!(typeof pr==="number" && isFinite(pr) && pr>=0 && pr<=1e8)) throw boxError("There is no usable price for "+fullName(code)+" in this series. Type it in the Prices tab.", "series");
+    if(!(typeof pr==="number" && isFinite(pr) && pr>=0 && pr<=1e8)) throw boxError("No price for "+fullName(code)+". Enter it in Prices.", "series");
     const cost=charged*pr;
     matCost+=cost;
     bom.push({code,name,cuts:cuts.length,bars,cost});
@@ -548,7 +548,7 @@ function addSet(){
   if(editing!==null && sets[editing]){ const s=sets[editing]; if(+inW.value===dimNum(s.w)) w=s.w; if(+inH.value===dimNum(s.h)) h=s.h; }
   // v8.17: say what is missing instead of doing nothing
   if(!(w>0&&h>0)){
-    alert("Type a "+[!(w>0) && "width", !(h>0) && "height"].filter(Boolean).join(" and a ")+" greater than 0, then press "+(editing===null ? "Add" : "Update")+".");
+    alert("Enter a "+[!(w>0) && "width", !(h>0) && "height"].filter(Boolean).join(" and ")+" more than 0");
     return;
   }
   // v8.25: every piece is cut from one 21-ft (252-in) bar, and the frame takes the full width and
@@ -556,15 +556,15 @@ function addSet(){
   // anything is asked; before, it was added and the price check showed "exceeds the 21-ft stock bar".
   // The test is the engine's own (barsNeeded), so whatever is added can be computed.
   if(exactIn(w)>STOCK || exactIn(h)>STOCK){   // v8.26 (L6): exact inches, so 640.08 cm (21 ft) is accepted
-    alert("A side can be at most 21 ft (252 in, about 640 cm): every piece is cut from one 21-ft stock bar. Check the "+[exactIn(w)>STOCK && "width", exactIn(h)>STOCK && "height"].filter(Boolean).join(" and the ")+" and the unit ("+({ft:"feet","in":"inches",cm:"cm"})[unit()]+").");
+    alert("Max side is 21 ft (252 in, 640 cm). Check the "+[exactIn(w)>STOCK && "width", exactIn(h)>STOCK && "height"].filter(Boolean).join(" and ")+" and unit ("+({ft:"feet","in":"inches",cm:"cm"})[unit()]+").");
     return;
   }
   // v8.2 (#3): a set is one whole window or door; a fraction cannot be cut.
   // Nothing is rounded: the line is refused and the typed values are kept.
-  if(!(Number.isInteger(q) && q>=1)){ alert("Quantity must be a whole number of sets (1, 2, 3 \u2026)."); return; }
-  if(q>10000){ alert("Maximum 10,000 sets per line item — split larger orders into multiple lines."); return; }
+  if(!(Number.isInteger(q) && q>=1)){ alert("Quantity must be a whole number"); return; }
+  if(q>10000){ alert("Quantity must be 10,000 or less"); return; }
   if(unit()==="ft" && (w>15||h>15) &&
-     !confirm("That dimension is over 15 ft — did you mean INCHES? Press OK to add it as feet anyway.")){
+     !confirm("Over 15 ft. Did you mean inches? OK adds it as feet.")){
     return;
   }
   const label=String(inLabel.value).trim().slice(0,60);   // v8.13: optional label, printed on the quotation
@@ -600,8 +600,8 @@ function boxesUnsaved(){
 function editSet(i){
   const s=sets[i]; if(!s) return;
   if(editing===i) return;
-  if(boxesUnsaved() && !confirm("Drop "+(editing!==null ? "the change to "+editLabel()+", which has not been updated," : "the sizes typed in the boxes, which have not been added,")
-      +" and edit "+(s.label ? "“"+s.label+"”" : "item "+(i+1))+"? Press Cancel to go back and press "+(editing!==null ? "Update" : "Add")+" first.")) return;
+  if(boxesUnsaved() && !confirm("Discard "+(editing!==null ? "changes to "+editLabel() : "the sizes typed")
+      +" and edit "+(s.label ? "“"+s.label+"”" : "item "+(i+1))+"?")) return;
   inW.value=dimNum(s.w); inH.value=dimNum(s.h); inQ.value=s.q; inLabel.value=s.label||"";
   editing=i; boxFill={w:String(inW.value), h:String(inH.value)}; render();   // v8.26 (H2)
 }
@@ -629,7 +629,7 @@ function render(){
   const tb=setsTable.tBodies[0]; tb.innerHTML="";
   sets.forEach((s,i)=>{
     // v8.14: every line is headed by its label (or its number) and its billed area
-    tb.insertRow().innerHTML=`<td colspan="4" class="pread"><b>${s.label ? esc(s.label) : "Item "+(i+1)}</b><span class="billed">billed as ${(ceilFt(s.w*12)*ceilFt(s.h*12)*s.q).toLocaleString()} sq ft</span>${i===editing ? '<span class="editing">editing</span>' : ""}</td>`;
+    tb.insertRow().innerHTML=`<td colspan="4" class="pread"><b>${s.label ? esc(s.label) : "Item "+(i+1)}</b><span class="billed">billed ${(ceilFt(s.w*12)*ceilFt(s.h*12)*s.q).toLocaleString()} sq ft</span>${i===editing ? '<span class="editing">editing</span>' : ""}</td>`;
     tb.insertRow().innerHTML=`<td>${dimNum(s.w)}</td><td>${dimNum(s.h)}</td><td>${s.q}</td>
       <td><button class="edit" onclick="editSet(${i})">✎</button><button class="del" onclick="delSet(${i})">✕</button></td>`;
   });
@@ -645,7 +645,7 @@ function render(){
     kArea.textContent=lastEst.area.toLocaleString()+" sq ft";
     kQuote.textContent=fmt(lastEst.quote);
     kCost.textContent=fmt(lastEst.total);
-    document.getElementById("kCostLabel").textContent = missingWords(lastEst) ? "Cost before "+missingWords(lastEst) : "Total cost";   // v8.12, v8.26
+    document.getElementById("kCostLabel").textContent = missingWords(lastEst) ? "Cost w/o "+missingWords(lastEst) : "Cost";   // v8.12, v8.26, v8.27 (plainer words)
     const sidNow = document.getElementById("seriesSel").value;
     for(const r of lastEst.bom){
       bt.insertRow().innerHTML=`<td>${partName(r.code, r.name, sidNow)}</td><td class="r">${r.cuts}</td>
@@ -656,19 +656,19 @@ function render(){
       <td class="r"><b>${fmt(lastEst.matCost)}</b></td>`;
     if(lastEst.byLength){   // v8.19
       const nr=bt.insertRow();
-      nr.innerHTML=`<td colspan="4" class="hint" style="font-size:12px;">Charged by the length used (leftover pieces are reused). The bars are what to buy.</td>`;
+      nr.innerHTML=`<td colspan="4" class="hint" style="font-size:12px;">Charged by length used; buy the bars shown.</td>`;
     }
     if(lastEst.unverified.length){
       const wr=bt.insertRow();
-      wr.innerHTML=`<td colspan="4" style="color:var(--bad); font-size:12px;">⚠ Placeholder prices (unverified): ${lastEst.unverified.map(fullName).join(", ")} — edit in Prices tab when real figures arrive.</td>`;
+      wr.innerHTML=`<td colspan="4" style="color:var(--bad); font-size:12px;">⚠ Unverified prices: ${lastEst.unverified.map(fullName).join(", ")}. Update them in Prices.</td>`;
     }
   } else {
     kArea.textContent=kQuote.textContent=kCost.textContent="—";
-    document.getElementById("kCostLabel").textContent="Total cost";
+    document.getElementById("kCostLabel").textContent="Cost";
   }
   // v8.13: say where an automatic glass figure comes from; any change ends the "when saved" note
   document.getElementById("glassNote").textContent = (lastEst && lastEst.glassAuto!==undefined)
-    ? "Using your allowance: "+fmt(lastEst.glassAuto)+" \u00d7 "+lastEst.area.toLocaleString()+" sq ft = "+fmt(lastEst.glass)+". Type a cost above to override it for this job." : "";
+    ? "Allowance: "+fmt(lastEst.glassAuto)+" \u00d7 "+lastEst.area.toLocaleString()+" sq ft = "+fmt(lastEst.glass)+". Enter a cost to override." : "";
   document.getElementById("projNote").textContent="";
   renderMargin(engineError);
   checkDocFresh();   // v8.4 (A)
@@ -682,11 +682,11 @@ function render(){
 function renderLook(){
   markBoxes();   // v8.26
   const e=lastEst, cls=marginBox.className.replace("margin-box","").trim(), op = e ? offerProblem() : null;
-  let state="safe", head="Safe to accept";
-  if(!sets.length){ state="idle"; head="Add a window or door to start"; }
-  else if(!e){ state="unsafe"; head=({labor:"Check the labor", rate:"Check the rate", glass:"Check the glass cost", series:"Check the prices"})[engineWhere] || "Check the sizes"; }   // v8.26
-  else if(op){ state="unsafe"; head="Check the offer"; }   // v8.26 (M5)
-  else if(cls==="warn"){ state="warn"; head = e.laborMissing ? "Add the "+(e.glassMissing ? "labor and glass cost" : "labor")+" to finish the check" : "Add the glass cost to finish the check"; }
+  let state="safe", head="Safe";   // v8.27, v8.28: plainer words
+  if(!sets.length){ state="idle"; head="Add a window or door"; }
+  else if(!e){ state="unsafe"; head=({labor:"Check labor", rate:"Check rate", glass:"Check glass cost", series:"Check prices"})[engineWhere] || "Check sizes"; }   // v8.26
+  else if(op){ state="unsafe"; head="Check offer"; }   // v8.26 (M5)
+  else if(cls==="warn"){ state="warn"; head = e.laborMissing ? "Enter "+(e.glassMissing ? "labor and glass cost" : "labor") : "Enter glass cost"; }
   else if(cls==="unsafe"){ state="unsafe"; head = Math.round(currentOffer()-e.total)===0 ? "At break-even" : "Below break-even"; }   // v8.17
   // v8.20: under the headline, the amount kept (or lost) at the offer in force is the big figure, and a bar
   // runs from the total cost to the quoted price with the offer marked on it. One short line follows only
@@ -696,16 +696,16 @@ function renderLook(){
   let detail="", fig="";
   if(e && !op){
     const o=currentOffer(), m=o-e.total, pct=o ? (m/o*100) : 0, disc=Math.max(e.quote-o,0), even=Math.round(m)===0;
-    const bg = missingWords(e) ? " before "+missingWords(e) : "";
-    fig = even ? "\u20b10<small>no margin"+bg+"</small>"
-        : m>0 ? fmt(m)+"<small>kept"+bg+" \u00b7 "+pct.toFixed(1)+"%</small>"
+    const bg = missingWords(e) ? " w/o "+missingWords(e) : "";   // v8.27: plainer words
+    fig = even ? "\u20b10<small>profit"+bg+"</small>"
+        : m>0 ? fmt(m)+"<small>profit"+bg+" \u00b7 "+pct.toFixed(1)+"% margin</small>"
               : "\u2212"+fmt(-m)+"<small>loss"+bg+"</small>";
-    detail = [offerTyped() && disc>0 ? fmt(disc)+" ("+(disc/e.quote*100).toFixed(1)+"%) off the quoted price." : "",
-              even && missingWords(e) ? "Any "+missingWords(e, true)+" cost makes it a loss." : ""].filter(Boolean).join(" ");
+    detail = [offerTyped() && disc>0 ? "Discount "+fmt(disc)+" ("+(disc/e.quote*100).toFixed(1)+"%)" : "",
+              even && missingWords(e) ? "Any "+missingWords(e, true)+" cost means a loss" : ""].filter(Boolean).join(" \u00b7 ");
     const lo=e.total, hi=e.quote, p = hi>lo ? Math.max(0, Math.min(1, (o-lo)/(hi-lo))) : (o>=lo ? 1 : 0), at=(p*100).toFixed(1);
     document.getElementById("vTrack").innerHTML=`<div class="fill" style="width:${at}%"></div><div class="mark" style="left:${at}%"></div>`;
     document.getElementById("vLo").textContent="Cost"+bg+" "+fmt(lo);
-    document.getElementById("vHi").textContent="Quoted "+fmt(hi);
+    document.getElementById("vHi").textContent="Quote "+fmt(hi);
   }
   document.getElementById("verdictFig").innerHTML=fig;
   document.getElementById("verdictFig").hidden = document.getElementById("vRange").hidden = !(e && !op);
@@ -713,19 +713,19 @@ function renderLook(){
   document.getElementById("verdictHead").textContent=head;
   document.getElementById("verdictDetail").textContent=detail;
   document.getElementById("noLines").hidden = sets.length>0;
-  document.getElementById("costWrap").hidden = !e;
+  document.getElementById("costWrap").hidden = !e; { const more=document.getElementById("vMore"); if(more) more.hidden = !e; }   // v8.27: the bar, the discount line and the cost breakdown fold under "Show details"
   if(e){
     const g = e.glassMissing ? 0 : e.glass, l = e.laborMissing ? 0 : e.labor;
     const seg=(id,v)=> v>0 ? `<div id="${id}" style="flex:${v}"></div>` : "";
     document.getElementById("costBar").innerHTML = seg("barMat",e.matCost)+seg("barLab",l)+seg("barGls",g);
-    document.getElementById("costLegend").textContent = "Aluminum "+fmt(e.matCost)+" \u00b7 Labor "+(e.laborMissing ? "not entered" : fmt(e.labor))+" \u00b7 Glass & accessories "+(e.glassMissing ? "not entered" : fmt(e.glass));
+    document.getElementById("costLegend").textContent = "Aluminum "+fmt(e.matCost)+" \u00b7 Labor "+(e.laborMissing ? "not entered" : fmt(e.labor))+" \u00b7 Glass "+(e.glassMissing ? "not entered" : fmt(e.glass));
     if(e.laborMissing) document.getElementById("laborSum").textContent = "Not entered: "+e.laborMissing.join(", ");   // v8.26
     else {
       const L=e.laborBoxes, workers=L.sk+L.ss+L.lb, d=L.days;
       document.getElementById("laborSum").textContent = fmt(e.labor)+" \u00b7 "+d+(d===1 ? " day" : " days")+" \u00b7 "+workers+(workers===1 ? " worker" : " workers");
     }
     const bars=e.bom.reduce((t,r)=>t+r.bars,0);
-    document.getElementById("bomSum").textContent = bars.toLocaleString()+(bars===1 ? " bar" : " bars")+" \u00b7 "+fmt(e.matCost)+(e.unverified.length ? " \u00b7 \u26a0 placeholder prices" : "");
+    document.getElementById("bomSum").textContent = bars.toLocaleString()+(bars===1 ? " bar" : " bars")+" \u00b7 "+fmt(e.matCost)+(e.unverified.length ? " \u00b7 \u26a0 unverified prices" : "");
   } else {
     document.getElementById("laborSum").textContent="\u2014";
     document.getElementById("bomSum").textContent="\u2014";
@@ -766,7 +766,7 @@ function glassEntered(){ const b=boxValue("glassCost"); return !b.blank && !b.ba
 function renderMargin(engineError){
   const box=marginBox;
   if(engineError){ box.className="margin-box unsafe"; box.textContent="⚠ "+engineError; return; }
-  if(!lastEst){ box.className="margin-box safe"; box.textContent="Add line items first."; return; }
+  if(!lastEst){ box.className="margin-box safe"; box.textContent="Add a window or door"; return; }
   const op=offerProblem();   // v8.26 (M5)
   if(op){ box.className="margin-box unsafe"; box.textContent="\u26a0 "+op; return; }
   const typed=offerTyped(), o=currentOffer(), m=o-lastEst.total, pct=o?(m/o*100):0;
@@ -830,7 +830,7 @@ function docSig(docType){
 function checkDocFresh(){
   if(!docState || docSig(docState.type)===docState.sig) return;
   resetDocument();
-  document.getElementById("genStatus").textContent="The estimate changed after the document was made \u2014 generate it again before printing.";
+  document.getElementById("genStatus").textContent="Estimate changed. Make the document again.";
 }
 function clearEstimate(){
   editing=null;   // v8.17
@@ -860,9 +860,9 @@ function estimateSig(){
 // a photo reading on screen, and an estimate whose saved copy had been deleted went without a question.
 function unsavedList(){
   const L=[];
-  if(sets.length ? estimateSig()!==savedSig : typedWork()) L.push(sets.length ? "the windows and doors on screen" : "the job details typed");
-  if(boxesUnsaved()) L.push(editing!==null ? "the change to "+editLabel()+", not updated" : "the sizes typed in the boxes, not added");
-  if(photoState) L.push("the photo reading, not added");
+  if(sets.length ? estimateSig()!==savedSig : typedWork()) L.push(sets.length ? "unsaved windows" : "job details");
+  if(boxesUnsaved()) L.push(editing!==null ? "changes to "+editLabel() : "sizes typed");
+  if(photoState) L.push("photo reading");
   return L;
 }
 function unsavedWork(){ return unsavedList().length>0; }
@@ -873,20 +873,20 @@ function typedWork(){
   return v("projName")!=="" || v("custName")!=="" || v("glassCost")!=="" || v("offerNum")!=="" || document.getElementById("useOffer").checked
     || Object.entries(LABOR_DEFAULTS).some(([id,d])=>v(id)!==String(d)) || (!!s && v("rate")!==String(s.rate));
 }
-const onlyLines=(L)=>L.length===1 && L[0]==="the windows and doors on screen";
+const onlyLines=(L)=>L.length===1 && L[0]==="unsaved windows";
 // the "New estimate" button
 function newEstimate(){
   const L=unsavedList();
-  if(L.length && !confirm(onlyLines(L) ? "Start a new estimate? The windows and doors on screen have not been saved and will be lost. Press Cancel to go back and save them."
-                                       : "Start a new estimate? Not saved, and will be lost: "+L.join("; ")+". Press Cancel to go back.")) return;
+  if(L.length && !confirm(onlyLines(L) ? "Start a new estimate? Unsaved windows will be lost."
+                                       : "Start a new estimate? Will be lost: "+L.join("; ")+".")) return;
   clearEstimate();
 }
 // the "Open" button of a saved project
 async function openSaved(id){
   const r=await db.projects.get(id); if(!r) return;
   const L=unsavedList();
-  if(L.length && !confirm(onlyLines(L) ? "Open \u201c"+r.name+"\u201d? The estimate on screen has not been saved and will be replaced. Press Cancel to go back and save it."
-                                       : "Open \u201c"+r.name+"\u201d? Not saved, and will be replaced: "+L.join("; ")+". Press Cancel to go back.")) return;
+  if(L.length && !confirm(onlyLines(L) ? "Open \u201c"+r.name+"\u201d? Unsaved estimate will be replaced."
+                                       : "Open \u201c"+r.name+"\u201d? Will be replaced: "+L.join("; ")+".")) return;
   await openProject(id);
 }
 
@@ -941,7 +941,7 @@ async function renderBackupInfo(){
   const n = (r)=>(r && Array.isArray(r.value)) ? r.value.length : 0;
   const lastT = (last && typeof last.value==="string") ? Date.parse(last.value) : NaN;
   const lines = ["Last backup: "+(isFinite(lastT) ? shortDate(last.value) : "never")+"."];
-  if(storageProtected===false) lines.push("This browser may delete saved jobs when the phone runs low on space, so export a backup now and then.");
+  if(storageProtected===false) lines.push("This browser may delete saved jobs when space runs low. Export backups often.");
   const parts = [n(reads) && n(reads)+(n(reads)===1 ? " photo reading" : " photo readings"), n(errs) && n(errs)+(n(errs)===1 ? " problem" : " problems")].filter(Boolean);
   if(parts.length) lines.push("Backups also include records of "+parts.join(" and ")+".");
   document.getElementById("backupInfo").textContent = lines.join("\n");   // one line each (the box keeps line breaks)
@@ -957,12 +957,12 @@ async function renderBackupInfo(){
 async function saveProject(){
   if(!sets.length){ alert("Add a window or door first."); return; }
   // v8.17: sizes changed in the boxes for an edit are not part of the line until Update is pressed
-  if(editing!==null && !confirm("You are still editing "+editLabel()+". Save without the changes in the boxes? Press Cancel to go back and press Update first.")) return;
-  const name = projName.value.trim() || "Untitled project";
+  if(editing!==null && !confirm("Save without your changes to "+editLabel()+"?")) return;
+  const name = projName.value.trim() || "Untitled";
   // v8.13: saving a project that was opened (or just saved) updates it, after asking;
   // Cancel keeps the old one and saves this as a separate project.
   const update = currentProject!==null && (await db.projects.get(currentProject.id)) &&
-    confirm("Update the saved project \u201c"+currentProject.name+"\u201d? Press Cancel to keep it and save this as a separate project.");
+    confirm("Update \u201c"+currentProject.name+"\u201d? Cancel saves a new copy.");
   const rec = {
     name, saved: new Date().toISOString(),
     customer: custName.value.trim(),   // v8.9: shown after "To:" on the quotation
@@ -1002,7 +1002,7 @@ async function renderProjects(){
   if(!all.length){ list.innerHTML=`<div class="empty">No saved projects yet.</div>`; return; }
   const q=String(search.value).trim().toLowerCase();
   const rows=q ? all.filter(r=>(r.name+" "+(r.customer||"")).toLowerCase().includes(q)) : all;
-  if(!rows.length){ list.innerHTML=`<div class="empty">No project or customer matches \u201c${esc(search.value.trim())}\u201d.</div>`; return; }
+  if(!rows.length){ list.innerHTML=`<div class="empty">No results for \u201c${esc(search.value.trim())}\u201d.</div>`; return; }
   const month=(r)=>new Date(r.saved).toLocaleDateString("en-US",{month:"long", year:"numeric"});
   const heads=new Set(rows.map(month)).size>1, thisYear=new Date().getFullYear();
   let html="", last="";
@@ -1014,7 +1014,7 @@ async function renderProjects(){
     const on = currentProject!==null && currentProject.id===r.id;
     const day = d.toLocaleDateString("en-US", d.getFullYear()===thisYear ? {month:"short", day:"numeric"} : {month:"short", day:"numeric", year:"numeric"});
     html+=`<div class="prow${on ? " on" : ""}" onclick="openSaved(${r.id})">
-      <div class="pmain"><div class="pname">${esc(r.name)}${on ? '<span class="ontag">on screen</span>' : ""}</div>
+      <div class="pmain"><div class="pname">${esc(r.name)}${on ? '<span class="ontag">open</span>' : ""}</div>
         <div class="psub">${r.customer ? esc(r.customer)+" \u00b7 " : ""}${esc(day)}</div></div>
       <div class="pprice">${price!==null ? fmt(price) : "\u2014"}${agreed ? "<small>agreed</small>" : ""}</div>
       <button class="pdel" onclick="event.stopPropagation(); deleteProject(${r.id})" aria-label="Delete ${esc(r.name)}">\u2715</button>
@@ -1028,7 +1028,7 @@ async function openProject(id){
   if(!r) return;
   // v8.26 (M4): a project whose series is not on this phone has no prices; it is not opened (before, its
   // aluminum came to ₱0 and the check could say Safe)
-  if(!seriesList.some(s=>s.id===r.series)){ alert("\u201c"+r.name+"\u201d uses a series that is not on this phone, so it was not opened."); return; }
+  if(!seriesList.some(s=>s.id===r.series)){ alert("Can't open \u201c"+r.name+"\u201d: its series is missing."); return; }
   resetDocument();   // v8 (#2): never leave another project's document on screen
   discardPhoto();    // v8.11: nor a photo reading meant for another estimate
   editing=null;      // v8.17: nor an edit begun on another estimate
@@ -1054,8 +1054,8 @@ async function openProject(id){
   render();
   // v8.13: material prices and rates are today's, so say when the cost is no longer what it was when saved
   if(lastEst && r.snapshot && isFinite(r.snapshot.total) && Math.abs(lastEst.total-r.snapshot.total)>=1)
-    document.getElementById("projNote").textContent="Saved "+new Date(r.saved).toLocaleDateString()+": total cost was "+fmt(r.snapshot.total)
-      +". At today's prices and settings it is "+fmt(lastEst.total)+" ("+(lastEst.total>r.snapshot.total ? "+" : "\u2212")+fmt(Math.abs(lastEst.total-r.snapshot.total))+").";
+    document.getElementById("projNote").textContent="Saved "+new Date(r.saved).toLocaleDateString()+": cost was "+fmt(r.snapshot.total)
+      +", now "+fmt(lastEst.total)+" ("+(lastEst.total>r.snapshot.total ? "+" : "\u2212")+fmt(Math.abs(lastEst.total-r.snapshot.total))+").";
   savedSig=estimateSig();   // v8.17: just opened, nothing unsaved
   saveDraft();              // v8.26 (H4)
   showTab("estimate");
@@ -1064,7 +1064,7 @@ async function openProject(id){
 async function deleteProject(id){
   // v8.26 (L7): when the project deleted is the one on screen, what is on screen is no longer saved anywhere,
   // so New and Open ask before clearing it; before, they cleared it without a question.
-  if(confirm("Delete this saved project?")){ await db.projects.delete(id); if(currentProject && currentProject.id===id){ currentProject=null; savedSig=""; saveDraft(); } renderProjects(); renderBackupInfo(); }
+  if(confirm("Delete this project?")){ await db.projects.delete(id); if(currentProject && currentProject.id===id){ currentProject=null; savedSig=""; saveDraft(); } renderProjects(); renderBackupInfo(); }
 }
 
 /* ---------------- prices tab ---------------- */
@@ -1092,8 +1092,8 @@ async function renderPriceTab(){
 // entry used to be saved as ₱0 (and a price marked verified). It is refused and the old value kept.
 function validMoney(v){ const t=String(v).trim(); return t!=="" && isFinite(+t) && +t>=0; }
 async function updatePrice(sid, code, val){
-  if(!validMoney(val)){ alert("Type a price of 0 or more. The old price was kept."); renderPriceTab(); return; }
-  if(+String(val).trim()>1e8){ alert("A bar price can be at most \u20b1100,000,000. The old price was kept."); renderPriceTab(); return; }   // v8.26 (L4): before, cut to the limit
+  if(!validMoney(val)){ alert("Price must be 0 or more. Old price kept."); renderPriceTab(); return; }
+  if(+String(val).trim()>1e8){ alert("Price must be \u20b1100,000,000 or less. Old price kept."); renderPriceTab(); return; }   // v8.26 (L4): before, cut to the limit
   await db.prices.put({series:sid, code, price:num(val,1e8), updated:new Date().toISOString().slice(0,10), verified:true});
   if(document.getElementById("seriesSel").value===sid){
     prices=(await activePrices(sid)).map; render();
@@ -1102,8 +1102,8 @@ async function updatePrice(sid, code, val){
 }
 
 async function updateRate(sid, val){
-  if(!validMoney(val)){ alert("Type a rate of 0 or more. The old rate was kept."); renderPriceTab(); return; }   // v8.17
-  if(+String(val).trim()>1e7){ alert("A rate can be at most \u20b110,000,000 a sq ft. The old rate was kept."); renderPriceTab(); return; }   // v8.26 (L4)
+  if(!validMoney(val)){ alert("Rate must be 0 or more. Old rate kept."); renderPriceTab(); return; }   // v8.17
+  if(+String(val).trim()>1e7){ alert("Rate must be \u20b110,000,000 or less. Old rate kept."); renderPriceTab(); return; }   // v8.26 (L4)
   const s=await db.series.get(sid), before=s.rate;
   s.rate=num(val,1e7);
   await db.series.put(s);
@@ -1137,51 +1137,51 @@ async function exportBackup(){
     a.download="glasync-backup-"+data.exported.slice(0,10)+".json";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
-    st.textContent="Backup saved: "+data.projects.length+" project(s), "+data.prices.length+" prices. Keep the file somewhere safe.";
+    st.textContent="Backup saved: "+data.projects.length+" projects, "+data.prices.length+" prices.";
     await db.settings.put({key:"lastBackup", value:data.exported}); await renderBackupInfo();   // v8.19
   }catch(e){ st.textContent="Backup failed: "+e.message; logProblem("backup failed: "+e.message, "exportBackup"); }
 }
 // Returns null if the file is a complete, undamaged backup, else the reason.
 function backupProblem(d){
   const isNum=(x)=>typeof x==="number" && isFinite(x) && x>=0;
-  if(!d || typeof d!=="object" || d.app!=="glasync") return "this is not a Glasync backup file";
-  if(d.format!==BACKUP_FORMAT) return "this backup was made by a different version (format "+String(d.format)+")";
-  for(const k of ["series","prices","projects","settings"]) if(!Array.isArray(d[k])) return "the file is incomplete ("+k+" missing)";
-  if(!d.series.length) return "the file has no series";
+  if(!d || typeof d!=="object" || d.app!=="glasync") return "not a Glasync backup";
+  if(d.format!==BACKUP_FORMAT) return "made by another version (format "+String(d.format)+")";
+  for(const k of ["series","prices","projects","settings"]) if(!Array.isArray(d[k])) return "file incomplete ("+k+" missing)";
+  if(!d.series.length) return "no series in file";
   const ids=new Set();
   for(const s of d.series){
-    if(!s || typeof s.id!=="string" || !/^[\w-]{1,40}$/.test(s.id) || typeof s.label!=="string" || s.label.length>80 || !isNum(s.rate)) return "a series entry is damaged";
+    if(!s || typeof s.id!=="string" || !/^[\w-]{1,40}$/.test(s.id) || typeof s.label!=="string" || s.label.length>80 || !isNum(s.rate)) return "damaged series";
     ids.add(s.id);
   }
   const codes=new Set(PARTS.map(p=>p[0]));
   for(const p of d.prices)
-    if(!p || !ids.has(p.series) || !codes.has(p.code) || !isNum(p.price) || p.price>1e8 || typeof p.verified!=="boolean" || typeof p.updated!=="string") return "a price entry is damaged";
+    if(!p || !ids.has(p.series) || !codes.has(p.code) || !isNum(p.price) || p.price>1e8 || typeof p.verified!=="boolean" || typeof p.updated!=="string") return "damaged price";
   // v8.26 (M4): every series needs a price for every profile (before, a missing price was counted as ₱0),
   // every project's series must be in the file, a series rate is at most ₱10,000,000, and the down payment 0-100%
-  for(const sid of ids) for(const c of codes) if(!d.prices.some(p=>p.series===sid && p.code===c)) return "the file is missing prices for "+sid;
-  for(const s of d.series) if(s.rate>1e7) return "a series entry is damaged";
-  for(const r of d.projects) if(r && typeof r.series==="string" && !ids.has(r.series)) return "a project uses a series that is not in the file";
-  { const dp=d.settings.find(s=>s && s.key==="downPct"); if(dp && !(typeof dp.value==="number" && dp.value>=0 && dp.value<=100)) return "a setting is damaged (down payment)"; }
+  for(const sid of ids) for(const c of codes) if(!d.prices.some(p=>p.series===sid && p.code===c)) return "missing prices for "+sid;
+  for(const s of d.series) if(s.rate>1e7) return "damaged series";
+  for(const r of d.projects) if(r && typeof r.series==="string" && !ids.has(r.series)) return "a project's series is missing";
+  { const dp=d.settings.find(s=>s && s.key==="downPct"); if(dp && !(typeof dp.value==="number" && dp.value>=0 && dp.value<=100)) return "damaged down payment"; }
   for(const r of d.projects){
     if(!r || !Number.isInteger(r.id) || r.id<1 || typeof r.name!=="string" || typeof r.saved!=="string" || typeof r.series!=="string" ||
-       !(r.unit==="ft"||r.unit==="in"||r.unit==="cm") || !Array.isArray(r.sets) || !r.labor || typeof r.labor!=="object") return "a project entry is damaged";
-    for(const s of r.sets) if(!s || !isNum(s.w) || !isNum(s.h) || !isNum(s.q) || !(s.label===undefined || typeof s.label==="string")) return "a line in a project is damaged";
+       !(r.unit==="ft"||r.unit==="in"||r.unit==="cm") || !Array.isArray(r.sets) || !r.labor || typeof r.labor!=="object") return "damaged project";
+    for(const s of r.sets) if(!s || !isNum(s.w) || !isNum(s.h) || !isNum(s.q) || !(s.label===undefined || typeof s.label==="string")) return "damaged line in a project";
   }
-  for(const s of d.settings) if(!s || typeof s.key!=="string") return "a setting is damaged";
+  for(const s of d.settings) if(!s || typeof s.key!=="string") return "damaged setting";
   return null;
 }
 async function importBackup(file){
   const st=document.getElementById("backupStatus");
   if(!file) return;
   let d;
-  try{ d=JSON.parse(await file.text()); }catch(e){ st.textContent="Import failed: the file could not be read as a backup. Nothing was changed."; return; }
+  try{ d=JSON.parse(await file.text()); }catch(e){ st.textContent="Import failed: can't read this file. Nothing changed."; return; }
   const problem=backupProblem(d);
-  if(problem){ st.textContent="Import failed: "+problem+". Nothing was changed."; return; }
+  if(problem){ st.textContent="Import failed: "+problem+". Nothing changed."; return; }
   const when=(typeof d.exported==="string" && d.exported.slice(0,10)) || "an unknown date";
   const lose=unsavedList();   // v8.26 (L3): the app starts again after an import, so say what on screen is lost
-  if(!confirm("Replace ALL prices, rates, projects and settings on this device with the backup from "+when+" ("+d.projects.length+" project(s))? This cannot be undone."
-      +(lose.length ? " Not saved, and will be lost: "+lose.join("; ")+"." : ""))){
-    st.textContent="Import cancelled. Nothing was changed."; return;
+  if(!confirm("Replace ALL data with the backup from "+when+" ("+d.projects.length+" projects)? Can't be undone."
+      +(lose.length ? " Will be lost: "+lose.join("; ")+"." : ""))){
+    st.textContent="Import cancelled."; return;
   }
   try{
     const key=await db.settings.get("aiKey");   // keep this device's AI key
@@ -1191,7 +1191,7 @@ async function importBackup(file){
       await db.settings.bulkPut(d.settings.filter(r=>r.key!=="aiKey" && r.key!=="draft"));   // v8.26: never another phone's estimate
       if(key) await db.settings.put(key);
     });
-  }catch(e){ st.textContent="Import failed: "+e.message+". Nothing was changed."; logProblem("import failed: "+e.message, "importBackup"); return; }
+  }catch(e){ st.textContent="Import failed: "+e.message+". Nothing changed."; logProblem("import failed: "+e.message, "importBackup"); return; }
   location.reload();   // start again from the restored data
 }
 
@@ -1216,16 +1216,16 @@ function quotationText(){
 // Through the phone's share menu (Messenger, text message …); where there is none, the text is copied to paste.
 async function shareQuotation(){
   const status=document.getElementById("genStatus");
-  if(!lastEst || !docState || docState.type!=="customer" || docSig("customer")!==docState.sig){ status.textContent="Make the customer quotation first, then send it."; return; }
+  if(!lastEst || !docState || docState.type!=="customer" || docSig("customer")!==docState.sig){ status.textContent="Make the customer quotation first."; return; }
   const text=quotationText();
   if(navigator.share){
     try{ await navigator.share({title:"Quotation", text}); status.textContent="Quotation shared."; return; }
     catch(e){ if(e && e.name==="AbortError") return; }   // closed without sending: nothing to say
   }
   if(navigator.clipboard && navigator.clipboard.writeText){
-    try{ await navigator.clipboard.writeText(text); status.textContent="Quotation copied. Paste it into Messenger or a text message."; return; }catch(e){}
+    try{ await navigator.clipboard.writeText(text); status.textContent="Quotation copied. Paste it in a message."; return; }catch(e){}
   }
-  status.textContent="This browser cannot share or copy the quotation. Use Print or save as PDF instead.";
+  status.textContent="Can't share or copy here. Use Print or save as PDF.";
   logProblem("send as message: neither sharing nor copying worked", "shareQuotation");
 }
 
@@ -1271,13 +1271,13 @@ function localQuoteTable(docType){
     return `<tr><td>${s.q} set(s) — ${dimNum(s.w)} × ${dimNum(s.h)} ${unit()}</td>
       <td class="r">${sq.toLocaleString()} sq ft</td><td class="r">${fmt(sq*rate)}</td></tr>`;
   }).join("");
-  const extra = `<tr><td colspan="2">Material cost${lastEst.byLength ? " (by length used)" : ""}</td><td class="r">${fmt(lastEst.matCost)}</td></tr>
-      <tr><td colspan="2">Labor cost</td><td class="r">${lastEst.laborMissing ? "not entered" : fmt(lastEst.labor)}</td></tr>
-      <tr><td colspan="2">Glass &amp; accessories</td><td class="r">${lastEst.glassMissing ? "not entered" : fmt(lastEst.glass)+(lastEst.glassAuto!==undefined ? " (allowance)" : "")}</td></tr>
-      <tr><td colspan="2"><b>Break-even total${lastEst.glassMissing || lastEst.laborMissing ? " (excl. "+(lastEst.laborMissing && lastEst.glassMissing ? "labor and glass &amp; accessories" : lastEst.laborMissing ? "labor" : "glass &amp; accessories")+")" : ""}</b></td><td class="r"><b>${fmt(lastEst.total)}</b></td></tr>`;
+  const extra = `<tr><td colspan="2">Materials${lastEst.byLength ? " (by length)" : ""}</td><td class="r">${fmt(lastEst.matCost)}</td></tr>
+      <tr><td colspan="2">Labor</td><td class="r">${lastEst.laborMissing ? "not entered" : fmt(lastEst.labor)}</td></tr>
+      <tr><td colspan="2">Glass</td><td class="r">${lastEst.glassMissing ? "not entered" : fmt(lastEst.glass)+(lastEst.glassAuto!==undefined ? " (allowance)" : "")}</td></tr>
+      <tr><td colspan="2"><b>Break-even${lastEst.glassMissing || lastEst.laborMissing ? " (w/o "+(lastEst.laborMissing && lastEst.glassMissing ? "labor and glass" : lastEst.laborMissing ? "labor" : "glass")+")" : ""}</b></td><td class="r"><b>${fmt(lastEst.total)}</b></td></tr>`;
   return `<table><thead><tr><th>Item</th><th class="r">Billed area</th><th class="r">Amount</th></tr></thead>
     <tbody>${rows}
-    <tr><td colspan="2"><b>Quoted total @ ${fmt(rate)}/sq ft</b></td><td class="r"><b>${fmt(lastEst.quote)}</b></td></tr>
+    <tr><td colspan="2"><b>Quote @ ${fmt(rate)}/sq ft</b></td><td class="r"><b>${fmt(lastEst.quote)}</b></td></tr>
     ${extra}</tbody></table>`;
 }
 
@@ -1334,10 +1334,10 @@ async function aiJson(r){
   let j;
   try{ j=await r.json(); }
   catch(e){ j=null; }
-  if(!j || typeof j!=="object") throw new Error("the AI endpoint did not send a proper answer \u2014 check its address in the Prices tab \u2192 AI connection.");
+  if(!j || typeof j!=="object") throw new Error("bad answer from the AI endpoint. Check its address in Prices \u2192 AI connection.");
   if(j.error==="upstream"){
     const m=/"message"\s*:\s*"([^"]*)/.exec(String(j.detail||""));
-    throw new Error("the AI service refused the request"+(m ? ": "+m[1] : (j.detail ? ": "+String(j.detail).slice(0,160) : ".")));
+    throw new Error("the AI service refused"+(m ? ": "+m[1] : (j.detail ? ": "+String(j.detail).slice(0,160) : ".")));
   }
   return j;
 }
@@ -1345,11 +1345,11 @@ async function generateDoc(docType){
   const status=document.getElementById("genStatus");
   const out=document.getElementById("quoteOut");
   // v8.6 (D): with lines but no estimate, an error is showing — say so
-  if(!lastEst){ status.textContent = sets.length ? "Fix the problem shown under Price check first." : "Add a window or door first."; return; }
-  if(offerProblem()){ status.textContent="Fix the customer's offer first: "+offerProblem(); return; }   // v8.26 (M5)
+  if(!lastEst){ status.textContent = sets.length ? "Fix the price check error first." : "Add a window or door first."; return; }
+  if(offerProblem()){ status.textContent="Fix the offer first: "+offerProblem(); return; }   // v8.26 (M5)
   if(docType==="customer" && downPctValue()===null){   // v8.26 (M1): never printed with terms the shop did not set
     const t=String(document.getElementById("downPct").value).trim();
-    status.textContent="The down payment in Prices \u2192 Quotation details must be from 0 to 100% ("+(t==="" ? "it is blank" : "it says "+t)+"). Correct it, then make the quotation."; return;
+    status.textContent="Down payment must be 0 to 100% ("+(t==="" ? "blank" : t)+"). Fix it in Prices \u2192 Quotation details."; return;
   }
   // v8.10: the customer quotation is built entirely on the phone — no AI, no connection
   if(docType==="customer"){
@@ -1360,15 +1360,15 @@ async function generateDoc(docType){
     document.getElementById("shareBtn").hidden=false;   // v8.20
     { const a=agreedPrice();   // v8.13
       const even = a!==null && Math.round(a-lastEst.total)===0;   // v8.17
-      status.textContent="Customer quotation ready"+(a!==null ? " at the agreed price "+fmt(a)+(even ? " \u2014 \u26a0 this only breaks even, with no margin" : a<lastEst.total ? " \u2014 \u26a0 this is below break-even" : "") : "")+". Figures in the table are engine-computed."
+      status.textContent="Quotation ready"+(a!==null ? " at "+fmt(a)+(even ? " \u2014 \u26a0 break-even, no profit" : a<lastEst.total ? " \u2014 \u26a0 below break-even" : "") : "")+"."
         // v8.17: a quotation without the shop's name has no letterhead; say where to add it
-        +(String(document.getElementById("bizName").value).trim() ? "" : " Your shop's name is blank, so the quotation has no letterhead \u2014 add it in the Prices tab \u2192 Quotation details."); }
+        +(String(document.getElementById("bizName").value).trim() ? "" : " No business name: add it in Prices \u2192 Quotation details."); }
     return;
   }
-  if(!navigator.onLine){ status.textContent="Offline — document generation needs a connection. Estimation still works."; return; }
+  if(!navigator.onLine){ status.textContent="Offline. The owner brief needs internet."; return; }
   const urlRow=await db.settings.get("aiUrl");
   const url=(urlRow&&urlRow.value)||"";
-  if(!url){ status.textContent="Set the AI endpoint address in the Prices tab → AI connection first."; return; }
+  if(!url){ status.textContent="Enter the AI endpoint address in Prices → AI connection."; return; }
   status.textContent="Generating…";
   out.hidden=true; docState=null;   // v8.4 (A)
   document.getElementById("shareBtn").hidden=true;   // v8.20: sending is for the customer quotation only
@@ -1380,19 +1380,19 @@ async function generateDoc(docType){
   try{
     const r=await fetch(url,{method:"POST",headers,
       body:JSON.stringify({type:docType, data:engineJSON(docType)})});
-    if(r.status===401) throw new Error("the AI access key is missing or wrong (Prices tab \u2192 AI connection).");   // v8.7 (#8)
+    if(r.status===401) throw new Error("wrong or missing AI key (Prices \u2192 AI connection).");   // v8.7 (#8)
     const j=await aiJson(r);
     if(j.error) throw new Error(j.error);
-    if(!String(j.text||"").trim()) throw new Error("the AI sent an empty answer \u2014 try again.");   // v8.12
+    if(!String(j.text||"").trim()) throw new Error("empty AI answer. Try again.");   // v8.12
     // v8.4 (A): if anything changed while waiting, the reply is for old data
-    if(docSig(docType)!==reqSig){ status.textContent="The estimate changed while the document was being made \u2014 generate it again."; return; }
+    if(docSig(docType)!==reqSig){ status.textContent="Estimate changed. Make it again."; return; }
     document.getElementById("quoteProse").textContent=j.text||"";
     document.getElementById("quoteTable").innerHTML=localQuoteTable(docType);
     out.hidden=false;
     docState={type:docType, sig:reqSig};   // v8.4 (A)
-    status.textContent="Owner brief generated. Figures in the table are engine-computed.";
+    status.textContent="Owner brief ready. Numbers from the app, not the AI.";
   }catch(e){
-    status.textContent="Generation failed: "+e.message;
+    status.textContent="Failed: "+e.message;
     logProblem("owner brief failed: "+e.message, "generateDoc");   // v8.19
   }
 }
@@ -1429,11 +1429,11 @@ function photoFeet(v, u){
 function photoParse(text){
   const s=String(text||""), a=s.indexOf("{"), b=s.lastIndexOf("}");
   if(a<0 || b<a) return "no JSON in the reply";
-  let d; try{ d=JSON.parse(s.slice(a,b+1)); }catch(e){ return "the reply is not valid JSON"; }
-  if(!d || typeof d!=="object" || !(Array.isArray(d.items) || Array.isArray(d.frames))) return "the reply has no list of items";
+  let d; try{ d=JSON.parse(s.slice(a,b+1)); }catch(e){ return "reply not readable"; }
+  if(!d || typeof d!=="object" || !(Array.isArray(d.items) || Array.isArray(d.frames))) return "no items in reply";
   const rawItems=Array.isArray(d.items) ? d.items : [], rawFrames=Array.isArray(d.frames) ? d.frames : [];
-  if(rawItems.length>200) return "the reply lists more than 200 items";
-  if(rawFrames.length>50) return "the reply lists more than 50 frames";   // v8.16
+  if(rawItems.length>200) return "over 200 items";
+  if(rawFrames.length>50) return "over 50 frames";   // v8.16
   const unit=PHOTO_UNITS.includes(d.unit) ? d.unit : "";
   const str=(x,n)=>(typeof x==="string" ? x : "").trim().slice(0,n);
   const r4=(x)=>+(+x).toFixed(4);
@@ -1455,9 +1455,9 @@ function photoParse(text){
     const q=(Number.isInteger(it.quantity) && it.quantity>=1) ? it.quantity : null;
     const flags=[];
     if(str(it.unclear,300)) flags.push(str(it.unclear,300));
-    if(given(it.width) && w===null) flags.push("width is not a usable number");
-    if(given(it.height) && h===null) flags.push("height is not a usable number");
-    if(given(it.quantity) && q===null) flags.push("quantity is not a whole number");
+    if(given(it.width) && w===null) flags.push("width unreadable");
+    if(given(it.height) && h===null) flags.push("height unreadable");
+    if(given(it.quantity) && q===null) flags.push("quantity not whole");
     const kind = it.kind==="sliding_2panel" ? "sliding_2panel" : "other";
     return {desc: str(it.description,120) || ("Item "+(i+1)), kind, detail: str(it.detail,200),
       written: str(it.sizes_as_written,300), unclear: flags.join("; "),
@@ -1487,7 +1487,7 @@ function photoFrame(f, k, size, str, r4, many, label, turned){
   const fq=(Number.isInteger(f.quantity) && f.quantity>=1) ? f.quantity : 1;
   const written=str(f.sizes_as_written,300);
   const notes=[]; if(str(f.unclear,300)) notes.push(str(f.unclear,300));
-  if(turned) notes.push("read sideways (sliding panels one above the other), so turned a quarter turn: widths and heights swapped; top and bottom may be the other way round");   // v8.23
+  if(turned) notes.push("read sideways, so turned: widths and heights swapped; top and bottom may be flipped");   // v8.23
   const rows=(Array.isArray(f.rows) ? f.rows : []).slice(0,31).map(r=>{
     r=(r && typeof r==="object") ? r : {};
     const panels=(Array.isArray(r.panels) ? r.panels : []).slice(0,41).map(p=>{
@@ -1505,10 +1505,10 @@ function photoFrame(f, k, size, str, r4, many, label, turned){
   const info=(extra)=>({desc:name, kind:"info", detail: n+(n===1 ? " column" : " columns")+" × "+rows.length+(rows.length===1 ? " row" : " rows")+(fq>1 ? ", "+fq+" frames" : ""),
     written, unclear: extra, w:"", h:"", q:"", tick:false});
   if(!rows.length || rows.length>30 || !n || n>40 || spans.some(x=>x!==n))
-    return [{desc:name, kind:"other", detail:"one frame divided into panels", written,
-      unclear: notes.concat("the panels could not be matched to the columns, so no sizes were worked out").join("; "), w:"", h:"", q:"", tick:false,
+    return [{desc:name, kind:"other", detail:"one frame with panels", written,
+      unclear: notes.concat("panels don't match the columns; no sizes").join("; "), w:"", h:"", q:"", tick:false,
       // v8.16: such a frame may well hold a sliding window, so say what to do instead of "not a 2-panel sliding window"
-      notCalc:"Sizes not worked out — try Rotate & read again, or type the size of any 2-panel sliding window in this frame by hand (Width and Height, above). Nothing is added for this item."}];
+      notCalc:"No sizes. Try Rotate & read again, or enter the size above. Not added."}];
 
   // v8.23: the two panels of a 2-panel sliding window sit side by side (its top and bottom rails are cut at half
   // the width), so sliding panels one above the other mean the frame was read sideways. When no row has two
@@ -1536,7 +1536,7 @@ function photoFrame(f, k, size, str, r4, many, label, turned){
   if(given(f.overall_height) && size(f.overall_height)===null) bad.push("overall height");
   if(Array.isArray(f.column_widths)) f.column_widths.forEach((x,i)=>{ if(given(x) && size(x)===null) bad.push("column "+(i+1)+" width"); });
   f.rows.slice(0,rows.length).forEach((r,i)=>{ if(r && typeof r==="object" && given(r.height) && size(r.height)===null) bad.push("row "+(i+1)+" height"); });
-  if(bad.length) notes.push("not a usable number, so treated as not written: "+bad.join(", "));
+  if(bad.length) notes.push("unreadable, ignored: "+bad.join(", "));
 
   // column widths: as written; otherwise the unmarked columns share what is left of the overall width
   let cw=((Array.isArray(f.column_widths) && f.column_widths.length) ? f.column_widths : Array(n).fill(null)).map(size);
@@ -1544,32 +1544,32 @@ function photoFrame(f, k, size, str, r4, many, label, turned){
   const ow=size(f.overall_width), oh=size(f.overall_height);
   const sumW=cw.reduce((t,x)=>t+(x||0),0), missW=blank.filter(Boolean).length;
   let shared=false;
-  if(missW===0){ if(ow!==null && Math.abs(sumW-ow)>0.01*ow) notes.push("the column widths add up to "+r4(sumW)+", but the overall width is written as "+ow); }
+  if(missW===0){ if(ow!==null && Math.abs(sumW-ow)>0.01*ow) notes.push("columns add up to "+r4(sumW)+", overall width says "+ow); }
   else if(ow!==null && ow-sumW>0){
     const exact=(ow-sumW)/missW, each=r4(exact); cw=cw.map(x=>x===null ? exact : x); shared=true;
-    if(missW>1) notes.push(missW===n ? "column widths are not written: assumed "+n+" equal columns of "+each+" ("+ow+" ÷ "+n+")"
-                                     : "assumed the "+missW+" unmarked columns share the rest of the width equally ("+each+" each)");
-    else if(n>1) notes.push("one column width is not written: taken as the overall width less the other columns ("+each+")");
+    if(missW>1) notes.push(missW===n ? "no column widths: assumed "+n+" equal columns of "+each+" ("+ow+" ÷ "+n+")"
+                                     : "assumed "+missW+" unmarked columns share the rest ("+each+" each)");
+    else if(n>1) notes.push("one column width missing: overall width minus the others ("+each+")");
   }
   // v8.16: a width that cannot be worked out says why
   const cols=(k)=>k===1 ? "1 column" : k+" columns";
-  if(missW>0 && !shared) notes.push(n===1 ? "there is no width to work from (shown as ?)"
-    : ow===null ? "there is no overall width to work from, so the width of "+cols(missW)+" could not be worked out (shown as ?)"
-    : "the written column widths already add up to "+r4(sumW)+", not less than the overall width of "+ow+", so the width of "+cols(missW)+" could not be worked out (shown as ?)");
+  if(missW>0 && !shared) notes.push(n===1 ? "no width given (shown as ?)"
+    : ow===null ? "no overall width: "+cols(missW)+" without width (shown as ?)"
+    : "columns already add up to "+r4(sumW)+" (overall "+ow+"): "+cols(missW)+" without width (shown as ?)");
   // row heights: as written; one missing height can be taken from the overall height
   let rh=rows.map(r=>r.h);
   const sumH=rh.reduce((t,x)=>t+(x||0),0), missH=rh.filter(x=>x===null).length;
   let hTaken=-1;
-  if(missH===0){ if(oh!==null && Math.abs(sumH-oh)>0.01*oh) notes.push("the row heights add up to "+r4(sumH)+", but the overall height is written as "+oh); }
+  if(missH===0){ if(oh!==null && Math.abs(sumH-oh)>0.01*oh) notes.push("rows add up to "+r4(sumH)+", overall height says "+oh); }
   else if(missH===1 && oh!==null && oh-sumH>0){
     const v=r4(oh-sumH); hTaken=rh.indexOf(null); rh=rh.map(x=>x===null ? v : x);
-    if(rows.length>1) notes.push("one row height is not written: taken as the overall height less the other rows ("+v+")");
+    if(rows.length>1) notes.push("one row height missing: overall height minus the others ("+v+")");
   }
   // v8.16: a height that cannot be worked out says why (row heights are never shared out equally)
-  if(missH>0 && hTaken<0) notes.push(rows.length===1 ? "there is no height to work from (shown as ?)"
-    : missH>1 ? missH+" row heights are missing, so they could not be worked out (shown as ?)"
-    : oh===null ? "one row height is missing and there is no overall height to work from, so it could not be worked out (shown as ?)"
-    : "the written row heights already add up to "+r4(sumH)+", not less than the overall height of "+oh+", so the missing row height could not be worked out (shown as ?)");
+  if(missH>0 && hTaken<0) notes.push(rows.length===1 ? "no height given (shown as ?)"
+    : missH>1 ? missH+" row heights missing (shown as ?)"
+    : oh===null ? "one row height missing, no overall height (shown as ?)"
+    : "rows already add up to "+r4(sumH)+" (overall "+oh+"): missing row height unknown (shown as ?)");
 
   const total=rows.reduce((t,r)=>t+r.panels.length,0), show=(x)=>x===null ? "?" : String(r4(x));
   const lines=[], others=new Map(), grid=[];
@@ -1585,10 +1585,10 @@ function photoFrame(f, k, size, str, r4, many, label, turned){
     // the same line two panels marked S give, and the two panels are not listed again as not computed.
     if(rows.length===1 && cells.length===2 && cells.every(p=>p.type==="other" && p.span===1)){
       const a=cells[0], b=cells[1], w=(a.w!==null && b.w!==null) ? a.w+b.w : null;
-      lines.push({desc: many ? name+" \u2014 if it is a 2-panel sliding window" : "If this is a 2-panel sliding window", label: many ? name+" \u2014 sliding" : "Sliding",
+      lines.push({desc: many ? name+" \u2014 if 2-panel sliding" : "If 2-panel sliding", label: many ? name+" \u2014 sliding" : "Sliding",
         kind:"sliding_2panel", detail: many ? "" : "in "+name,
-        written:"Worked out from the frame: two panels side by side, not marked, "+show(a.w)+" + "+show(b.w)+" wide, "+show(a.h)+" high",
-        unclear:"the panels are not marked as sliding (S): tick only if you know this is a 2-panel sliding window; otherwise nothing is added for this frame",
+        written:"From frame: 2 unmarked panels, "+show(a.w)+" + "+show(b.w)+" wide, "+show(a.h)+" high",
+        unclear:"not marked S: tick only if it is a 2-panel sliding window",
         w: w===null ? "" : String(r4(w)), h: a.h===null ? "" : String(r4(a.h)), q:String(fq), tick:false});
       return;
     }
@@ -1600,14 +1600,14 @@ function photoFrame(f, k, size, str, r4, many, label, turned){
         const nb = p.nb+(pair ? nx.nb : 0), span = p.span+(pair ? nx.span : 0);
         // what this line's own size rests on (the frame's notes are shown once, on the frame's row)
         const flags=[];
-        if(shared && w!==null && nb>0 && span<n) flags.push(nb<missW ? "width rests on the assumed equal columns" : "width is the overall width less the written columns");
-        if(hTaken===ri && rows.length>1) flags.push("height is the overall height less the other rows");
-        if(!pair) flags.push("drawn as one box marked sliding: taken as a 2-panel sliding window");
-        if(total>(pair ? 2 : 1)) flags.push("part of a combined frame: materials are computed as for a stand-alone 2-panel window");
+        if(shared && w!==null && nb>0 && span<n) flags.push(nb<missW ? "width assumes equal columns" : "width: overall minus written columns");
+        if(hTaken===ri && rows.length>1) flags.push("height: overall minus other rows");
+        if(!pair) flags.push("one box marked S: taken as 2-panel sliding");
+        if(total>(pair ? 2 : 1)) flags.push("part of a bigger frame: priced as a stand-alone window");
         // v8.16: with several frames in one reading, the frame's name leads the line's name (it becomes the line's label)
         lines.push({desc: many ? name+" — sliding"+rowName(ri) : "Sliding"+rowName(ri), kind:"sliding_2panel", detail: many ? "" : "in "+name,
-          written: pair ? "Worked out from the frame: two sliding panels side by side, "+show(p.w)+" + "+show(nx.w)+" wide, "+show(p.h)+" high"
-                        : "Worked out from the frame: "+show(p.w)+" wide, "+show(p.h)+" high",
+          written: pair ? "From frame: 2 sliding panels, "+show(p.w)+" + "+show(nx.w)+" wide, "+show(p.h)+" high"
+                        : "From frame: "+show(p.w)+" wide, "+show(p.h)+" high",
           unclear: flags.join("; "), w: w===null ? "" : String(r4(w)), h: p.h===null ? "" : String(r4(p.h)), q:String(fq), tick:false});
         if(pair) i++;
       } else {
@@ -1619,7 +1619,7 @@ function photoFrame(f, k, size, str, r4, many, label, turned){
   const out=[head].concat(lines);
   for(const [key,count] of others){
     const [t,w,h]=key.split("|");
-    out.push({desc:PHOTO_PANEL_TYPES[t], kind:"other", detail:((w==="?" && h==="?") ? "size not worked out" : w+" × "+h)+", "+(count*fq)+(count*fq===1 ? " pc" : " pcs")+", in "+name,
+    out.push({desc:PHOTO_PANEL_TYPES[t], kind:"other", detail:((w==="?" && h==="?") ? "no size" : w+" × "+h)+", "+(count*fq)+(count*fq===1 ? " pc" : " pcs")+", in "+name,
       written:"", unclear:"", w:"", h:"", q:"", tick:false});
   }
   return out;
@@ -1643,15 +1643,15 @@ function renderPhotoReview(){
     let odd="";
     if(it.kind==="sliding_2panel" && PHOTO_UNITS.includes(pu)){
       const f=[it.w,it.h].filter(x=>String(x).trim()!=="" && isFinite(+x) && +x>0).map(x=>photoFeet(x,pu));
-      if(f.some(x=>x<8/12 || x>12)) odd="unusual size for "+pu+" \u2014 check the unit and the numbers";
+      if(f.some(x=>x<8/12 || x>12)) odd="odd size for "+pu+" \u2014 check the unit";
     }
     const warn=[it.unclear, odd].filter(Boolean).join("; ");
     const read=`<b>${esc(it.desc)}</b>${it.detail ? " — "+esc(it.detail) : ""}`
-      +(it.written ? `<div class="tag">${/^Worked out/.test(it.written) ? "" : "Written: "}${esc(it.written)}</div>` : "")
+      +(it.written ? `<div class="tag">${/^From frame/.test(it.written) ? "" : "Written: "}${esc(it.written)}</div>` : "")
       +(warn ? `<div class="pwarn">⚠ ${esc(warn)}</div>` : "");
     if(it.kind==="info"){ tb.insertRow().innerHTML=`<td colspan="4" class="pread">${read}${photoGrid(it.grid)}</td>`; return; }
     if(it.kind!=="sliding_2panel"){
-      tb.insertRow().innerHTML=`<td colspan="4" class="pread">${read}<div class="pwarn">${it.notCalc ? esc(it.notCalc) : "Not computed — the app computes 2-panel sliding windows and doors only. Nothing is added for this item."}</div></td>`;
+      tb.insertRow().innerHTML=`<td colspan="4" class="pread">${read}<div class="pwarn">${it.notCalc ? esc(it.notCalc) : "Not computed (only 2-panel sliding). Not added."}</div></td>`;
       return;
     }
     tb.insertRow().innerHTML=`<td colspan="4" class="pread">${read}</td>`;
@@ -1665,10 +1665,10 @@ function renderPhotoReview(){
   // v8.22: no Add button when nothing can be added, and a note above the buttons saying why
   document.getElementById("photoAddBtn").hidden = !canAdd;
   document.getElementById("photoAddMsg").textContent = canAdd ? "" : photoState.older
-    ? "Nothing can be added. The AI endpoint looks older than worker v6, so it cannot turn a sideways photo or read one frame divided into panels. Paste the new glasync_worker.js into Cloudflare, then read the photo again. You can also type the size of a 2-panel sliding window above."
-    : "Nothing can be added: the app computes 2-panel sliding windows and doors only. If the photo has one, try Rotate & read again, or type its size above.";
+    ? "Nothing to add. The AI endpoint is older than worker v6: update glasync_worker.js in Cloudflare, or enter the size."
+    : "Nothing to add (only 2-panel sliding). Try Rotate & read again, or enter the size.";
   document.getElementById("photoNotes").textContent=(photoState.notes ? "On the photo: "+photoState.notes+"\n" : "")
-    +"Check every size against the photo before adding — the AI can misread handwriting.";
+    +"Check every size. The AI can misread handwriting.";
   box.hidden=false;
 }
 function photoUnitChanged(){ if(photoState){ photoState.unit=document.getElementById("photoUnit").value; photoState.edited=true; renderPhotoReview(); } }   // v8.15
@@ -1676,33 +1676,33 @@ function photoEdit(i, field, val){ if(photoState && photoState.items[i]){ photoS
 function photoTick(i, on){ if(photoState && photoState.items[i]){ photoState.items[i].tick=!!on; photoState.edited=true; } }
 // v8.26 (L2): reading again, or reading another photo, replaces the reading on screen. If the owner has
 // corrected a size, ticked a line or changed the unit in it, the app asks first; before, it did not.
-function photoEditsKept(what){ return !!(photoState && photoState.edited) && !confirm(what+"? The sizes you corrected or ticked in the reading on screen will be lost. Press Cancel to keep them."); }
+function photoEditsKept(what){ return !!(photoState && photoState.edited) && !confirm(what+"? Your edits to this reading will be lost."); }
 
 // Owner confirmation: only ticked 2-panel sliding lines, all checked first, all or nothing.
 function addPhotoLines(){
   const st=document.getElementById("photoStatus"), msg=document.getElementById("photoAddMsg");   // v8.22: msg sits just above the buttons
   if(!photoState) return;
   const u=document.getElementById("photoUnit").value;
-  if(!PHOTO_UNITS.includes(u)){ msg.textContent="Choose the unit the sizes are written in (cm, mm, m, inches or feet). Nothing was added."; return; }
+  if(!PHOTO_UNITS.includes(u)){ msg.textContent="Choose the unit. Nothing added."; return; }
   const picked=photoState.items.map((it,i)=>({it,n:i+1})).filter(x=>x.it.kind==="sliding_2panel" && x.it.tick);
-  if(!picked.length){ msg.textContent="Tick the lines to add. Nothing was added."; return; }
+  if(!picked.length){ msg.textContent="Tick lines to add."; return; }
   const lines=[], probs=[];
   for(const {it,n} of picked){
     const w=String(it.w).trim(), h=String(it.h).trim(), q=String(it.q).trim(), miss=[];
     if(!(w!=="" && isFinite(+w) && +w>0)) miss.push("width");
     if(!(h!=="" && isFinite(+h) && +h>0)) miss.push("height");
-    if(!(q!=="" && Number.isInteger(+q) && +q>=1 && +q<=10000)) miss.push("quantity (a whole number from 1 to 10,000)");
+    if(!(q!=="" && Number.isInteger(+q) && +q>=1 && +q<=10000)) miss.push("quantity (1 to 10,000)");
     if(miss.length){ probs.push("item "+n+": "+miss.join(", ")); continue; }
     const wf=photoFeet(w,u), hf=photoFeet(h,u);
-    if(!(wf*12>=0.00005 && hf*12>=0.00005)){ probs.push("item "+n+": a size is too small"); continue; }
-    if(exactIn(wf)>STOCK || exactIn(hf)>STOCK){ probs.push("item "+n+": a size is over 21 ft, longer than a stock bar — check the unit"); continue; }
+    if(!(wf*12>=0.00005 && hf*12>=0.00005)){ probs.push("item "+n+": size too small"); continue; }
+    if(exactIn(wf)>STOCK || exactIn(hf)>STOCK){ probs.push("item "+n+": over 21 ft, check the unit"); continue; }
     const label=typeof it.label==="string" ? it.label.slice(0,60) : /^Item \d+$/.test(it.desc) ? "" : String(it.desc).slice(0,60);   // v8.13: the label read from the photo; v8.24: an offered line takes the label a line marked S would have
     lines.push({w:wf, h:hf, q:+q, n, label});
   }
-  if(probs.length){ msg.textContent="Nothing was added. Fix "+probs.join("; ")+"."; return; }
+  if(probs.length){ msg.textContent="Nothing added. Fix "+probs.join("; ")+"."; return; }
   const big=lines.filter(l=>l.w>15 || l.h>15);
-  if(big.length && !confirm("Item "+big.map(l=>l.n).join(", ")+" has a size over 15 ft. Check the unit ("+u+"). Press OK to add anyway.")){
-    msg.textContent="Nothing was added."; return;
+  if(big.length && !confirm("Over 15 ft: item "+big.map(l=>l.n).join(", ")+" (unit: "+u+"). Add anyway?")){
+    msg.textContent="Nothing added."; return;
   }
   // v8.13: on an empty estimate the screen switches to the unit the sizes were written in
   // v8.26 (L1): not while sizes are typed in the boxes, which would then be read in another unit
@@ -1715,8 +1715,8 @@ function addPhotoLines(){
   render();
   st.textContent="Added "+lines.length+" line"+(lines.length===1 ? "" : "s")+" from the photo."
     +(unit()===u ? "" : " Sizes written in "+u+" are shown in "+({ft:"feet","in":"inches",cm:"cm"})[unit()]+".")
-    +(other ? " "+other+" item"+(other===1 ? "" : "s")+" not computed (not a 2-panel sliding window or door)." : "")
-    +(unfit ? " "+unfit+" frame"+(unfit===1 ? "" : "s")+" not worked out (the panels did not match the columns)." : "");
+    +(other ? " "+other+" item"+(other===1 ? "" : "s")+" not computed." : "")
+    +(unfit ? " "+unfit+" frame"+(unfit===1 ? "" : "s")+" not worked out." : "");
 }
 function discardPhoto(){
   if(photoState) photoLogEnd("discarded");   // v8.19
@@ -1733,7 +1733,7 @@ function shrinkPhoto(file, turns){
     img.onload=()=>{
       try{
         const W=img.naturalWidth||img.width, H=img.naturalHeight||img.height;
-        if(!(W>0 && H>0)) throw new Error("the photo could not be opened");
+        if(!(W>0 && H>0)) throw new Error("can't open the photo");
         const k=Math.min(1, PHOTO_MAX_EDGE/Math.max(W,H));
         const w=Math.max(1,Math.round(W*k)), h=Math.max(1,Math.round(H*k)), t=((turns||0)%4+4)%4;
         const c=document.createElement("canvas");
@@ -1747,32 +1747,32 @@ function shrinkPhoto(file, turns){
       }catch(e){ reject(e); }
       finally{ URL.revokeObjectURL(url); }
     };
-    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error("the photo could not be opened")); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error("can't open the photo")); };
     img.src=url;
   });
 }
 async function readMeasurementPhoto(file){
   if(!file) return;
-  if(photoEditsKept("Read this photo instead")) return;   // v8.26 (L2)
+  if(photoEditsKept("Read this photo")) return;   // v8.26 (L2)
   photoFile=file; photoTurns=0; photoAutoLeft=2; photoSeen={};   // v8.23
   await readPhotoNow();
 }
 async function rotatePhoto(){   // "Rotate & read again" (the AI reads sideways photos less reliably)
   if(!photoFile) return;
-  if(photoEditsKept("Turn the photo and read it again")) return;   // v8.26 (L2)
+  if(photoEditsKept("Rotate and read again")) return;   // v8.26 (L2)
   photoTurns=(photoTurns+1)%4; photoAutoLeft=0; photoSeen={};   // the owner has chosen which way is up
   await readPhotoNow();
 }
 async function readPhotoNow(again){
   const st=document.getElementById("photoStatus");
-  if(!navigator.onLine){ st.textContent="Offline — reading a photo needs a connection. You can still type the sizes."; return; }
+  if(!navigator.onLine){ st.textContent="Offline. Photo reading needs internet."; return; }
   const urlRow=await db.settings.get("aiUrl");
   const url=(urlRow&&urlRow.value)||"";
-  if(!url){ st.textContent="Set the AI endpoint address in the Prices tab → AI connection first."; return; }
+  if(!url){ st.textContent="Enter the AI endpoint address in Prices → AI connection."; return; }
   const token=++photoToken;
   if(photoState) photoLogEnd("replaced");   // v8.19
   photoState=null; renderPhotoReview();
-  st.textContent=[90,180,270].includes(again) ? (again===180 ? "The photo is upside down" : "The photo is sideways")+" \u2014 reading it again the right way up\u2026" : "Reading the photo…";
+  st.textContent=[90,180,270].includes(again) ? (again===180 ? "Upside down" : "Sideways")+" \u2014 reading again\u2026" : "Reading the photo…";
   try{
     const data=await shrinkPhoto(photoFile, photoTurns);
     if(token!==photoToken) return;
@@ -1787,19 +1787,19 @@ async function readPhotoNow(again){
     try{
       r=await fetch(url,{method:"POST", headers, signal: ctl ? ctl.signal : undefined,
         body:JSON.stringify({type:"read_photo", image:{media_type:mediaType, data:data.slice(comma+1)}})});
-      if(r.status===401) throw new Error("the AI access key is missing or wrong (Prices tab → AI connection).");
-      if(r.status===413) throw new Error("the photo is too large for the AI endpoint.");
+      if(r.status===401) throw new Error("wrong or missing AI key (Prices → AI connection).");
+      if(r.status===413) throw new Error("photo too large.");
       j=await aiJson(r);
     }catch(e){
-      if(ctl && ctl.signal.aborted) throw new Error("the AI took too long to answer — try again, or type the sizes.");
+      if(ctl && ctl.signal.aborted) throw new Error("AI took too long. Try again.");
       throw e;
     }finally{ if(timer) clearTimeout(timer); }
     if(token!==photoToken) return;   // a newer photo, Discard, New/Clear or Open came first
     // an AI endpoint older than worker v4 answers photo requests with its document-only message
-    if(j.error) throw new Error(/^need \{type: customer\|owner/.test(j.error) ? "the AI endpoint is an older version that cannot read photos — paste the new glasync_worker.js into Cloudflare." : j.error);
-    if(j.stop_reason==="max_tokens"){ st.textContent="The AI reply was cut off. Nothing was added — try again, or type the sizes."; logProblem("photo reading: the AI reply was cut off", "readPhotoNow"); return; }
+    if(j.error) throw new Error(/^need \{type: customer\|owner/.test(j.error) ? "AI endpoint too old. Update glasync_worker.js in Cloudflare." : j.error);
+    if(j.stop_reason==="max_tokens"){ st.textContent="AI reply cut off. Nothing added. Try again."; logProblem("photo reading: the AI reply was cut off", "readPhotoNow"); return; }
     const reading=photoParse(j.text);
-    if(typeof reading==="string"){ st.textContent="The AI reply could not be used ("+reading+"). Nothing was added — type the sizes instead."; logProblem("photo reading: reply not usable ("+reading+")", "readPhotoNow"); return; }
+    if(typeof reading==="string"){ st.textContent="Can't use the AI reply ("+reading+"). Nothing added."; logProblem("photo reading: reply not usable ("+reading+")", "readPhotoNow"); return; }
     // v8.15: the AI says how far the photo must be turned for the writing to be upright.
     // A sideways photo is turned and read again, because sideways writing is misread more often.
     // v8.23: if the AI points to a way already read, that reading is used instead of reading again.
@@ -1811,14 +1811,14 @@ async function readPhotoNow(again){
       else if(photoAutoLeft>0){ photoAutoLeft--; photoTurns=next; return readPhotoNow(reading.turn); }
     }
     const real=use.reading.items.filter(it=>it.kind!=="info");
-    if(!real.length){ st.textContent="No windows or doors were read from the photo. Nothing was added."; photoLogStart(use.reading); photoLogEnd("nothing read"); return; }   // v8.19: recorded too
+    if(!real.length){ st.textContent="No windows found. Nothing added."; photoLogStart(use.reading); photoLogEnd("nothing read"); return; }   // v8.19: recorded too
     photoState={img:use.data, unit:use.reading.unit, items:use.reading.items, notes:use.reading.notes, ...(use.reading.older ? {older:true} : {})};
     photoLogStart(use.reading);   // v8.19
     renderPhotoReview();
     const n=real.filter(it=>it.kind==="sliding_2panel").length;
     // v8.22: with nothing that can be added, the note above the buttons says why and what to do
-    st.textContent="Read "+real.length+" item"+(real.length===1 ? "" : "s")+": "+(n ? n+" can be added (2-panel sliding), "+(real.length-n)+" cannot. Tick each line after checking it against the photo, then press Add." : "none can be added.")
-      +(use.reading.turn ? " The writing still does not look upright to the AI \u2014 use Rotate & read again if the sizes look wrong." : "");
+    st.textContent="Read "+real.length+" item"+(real.length===1 ? "" : "s")+": "+(n ? n+" can be added. Check each, tick, then Add." : "none can be added.")
+      +(use.reading.turn ? " Still not upright. If sizes look wrong, use Rotate & read again." : "");
   }catch(e){
     if(token!==photoToken) return;
     st.textContent="Reading failed: "+e.message;

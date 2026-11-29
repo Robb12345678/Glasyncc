@@ -1,4 +1,4 @@
-# Glasync PWA (v8.26)
+# Glasync PWA (v8.28)
 
 Offline-first estimation and quotation app for glass and aluminum businesses.
 Scope: two-panel aluminum sliding windows and sliding doors.
@@ -7,8 +7,8 @@ Scope: two-panel aluminum sliding windows and sliding doors.
 - Deterministic estimation engine: billing by each dimension rounded up to the
   next whole foot, exact cut lengths, first-fit-decreasing packing into 21-ft bars.
 - Bill of materials, material and labor cost, break-even and live margin at any offer.
-  The price check shows the amount kept (or lost) as its big figure, with a bar
-  from the cost to the quoted price and the offer marked on it.
+  The price check shows the profit (or loss) at the offer as its big figure; the
+  cost-to-quote bar, the discount and the cost breakdown fold under Show details.
 - Per-series prices (798 fully receipt-verified; 900 partial, with a warning on
   placeholder prices), series rates and labor rates, all editable.
 - Sizes in feet, inches or cm. Lines can carry a label and be edited; Edit never
@@ -52,7 +52,7 @@ Scope: two-panel aluminum sliding windows and sliding doors.
   sliding panels one above the other) is turned a quarter turn first, so the
   sizes are the same whichever way the photo was taken. A frame of two panels
   side by side with no type marked (no S) is offered as one unticked line,
-  "If this is a 2-panel sliding window", at the frame's size; it is added only
+  "If 2-panel sliding", at the frame's size; it is added only
   if the owner ticks it. Needs `glasync_worker.js` v6 or
   later (v7 recommended); after a reading with nothing that can be added, the
   app says when the endpoint looks older than v6. The photo is sent to
@@ -64,7 +64,7 @@ Scope: two-panel aluminum sliding windows and sliding doors.
 Upload `index.html`, `app.js`, `sw.js`, `manifest.json` and the icons to the
 GitHub Pages repo. Add `dexie.js` (Dexie 3.2.4, `dist/dexie.js`) to the same
 folder so the app's storage library loads without the internet; without it the
-app loads the library from unpkg as before. `CACHE_VERSION` in `sw.js` is `glasync-v8.26`; phones pick up
+app loads the library from unpkg as before. `CACHE_VERSION` in `sw.js` is `glasync-v8.28`; phones pick up
 the update the next time the app is opened online. Paste `glasync_worker.js`
 into the Cloudflare Worker and keep the `ANTHROPIC_API_KEY` secret set. Then, in
 the app, type the worker's address in Prices tab → AI connection → AI endpoint
