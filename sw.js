@@ -1,5 +1,5 @@
 /* Glasync service worker — offline-first app shell. Bump CACHE_VERSION on deploy. */
-const CACHE_VERSION = "glasync-v8.28";
+const CACHE_VERSION = "glasync-v8.29";
 const SHELL = [
   "./", "./index.html", "./app.js", "./manifest.json",
   "./icon-192.png", "./icon-512.png"

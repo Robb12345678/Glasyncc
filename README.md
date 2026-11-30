@@ -1,4 +1,4 @@
-# Glasync PWA (v8.28)
+# Glasync PWA (v8.29)
 
 Offline-first estimation and quotation app for glass and aluminum businesses.
 Scope: two-panel aluminum sliding windows and sliding doors.
@@ -6,19 +6,19 @@ Scope: two-panel aluminum sliding windows and sliding doors.
 ## What it does
 - Deterministic estimation engine: billing by each dimension rounded up to the
   next whole foot, exact cut lengths, first-fit-decreasing packing into 21-ft bars.
-- Bill of materials, material and labor cost, break-even and live margin at any offer.
+- Bill of materials, aluminum cost, break-even (aluminum plus glass), live margin at any offer.
   The price check shows the profit (or loss) at the offer as its big figure; the
   cost-to-quote bar, the discount and the cost breakdown fold under Show details.
 - Per-series prices (798 fully receipt-verified; 900 partial, with a warning on
-  placeholder prices), series rates and labor rates, all editable.
+  placeholder prices) and series rates, both editable.
 - Sizes in feet, inches or cm. Lines can carry a label and be edited; Edit never
   drops sizes typed in the boxes without asking, and deleting a line asks first.
   A side over 21 ft is refused when it is added (every piece is cut from one 21-ft
   bar); quantities are whole numbers from 1 to 10,000 a line.
 - Numbers a job cannot have are refused with the box named, never counted as 0: a
-  negative count or amount, part of a worker, a down payment outside 0-100%, or
-  more than the app's limits. Blank labor counts as not entered, like a blank glass
-  cost: the price check never says Safe until both are in.
+  negative amount, a down payment outside 0-100%, or more than the app's limits.
+  A blank glass cost counts as not entered: the price check never says Safe until
+  it is in.
 - Nothing typed is lost without a question: New estimate, Open and import ask
   first; a unit change converts the sizes Edit put in the boxes; switching series
   asks (Yes / No) before replacing a rate typed for the job. The estimate on screen
@@ -57,21 +57,21 @@ Scope: two-panel aluminum sliding windows and sliding doors.
   later (v7 recommended); after a reading with nothing that can be added, the
   app says when the endpoint looks older than v6. The photo is sent to
   Anthropic's AI service; the app says so under the button.
-- Owner brief: the AI explains the engine's figures in plain language. All
-  tables are rendered locally from engine data.
+- The owner brief was removed in v8.29, so reading a photo is the AI's only job.
+  (The worker still has its owner-brief job; the app no longer calls it.)
 
 ## Deploy
 Upload `index.html`, `app.js`, `sw.js`, `manifest.json` and the icons to the
 GitHub Pages repo. Add `dexie.js` (Dexie 3.2.4, `dist/dexie.js`) to the same
 folder so the app's storage library loads without the internet; without it the
-app loads the library from unpkg as before. `CACHE_VERSION` in `sw.js` is `glasync-v8.28`; phones pick up
+app loads the library from unpkg as before. `CACHE_VERSION` in `sw.js` is `glasync-v8.29`; phones pick up
 the update the next time the app is opened online. Paste `glasync_worker.js`
 into the Cloudflare Worker and keep the `ANTHROPIC_API_KEY` secret set. Then, in
 the app, type the worker's address in Prices tab → AI connection → AI endpoint
 address (and the access key there too, if you set `APP_KEY` on the worker).
 
 ## Not included
-- Glass computation, windows other than two-panel sliding, inventory and offcut
-  tracking, payroll, billing and scheduling.
+- Glass computation, labor costing (v8.29), windows other than two-panel sliding,
+  inventory and offcut tracking, payroll, billing and scheduling.
 
 Every change since v7 is listed in `Glasync_App_Change_Log.md`.

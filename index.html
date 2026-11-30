@@ -348,22 +348,22 @@
       <div id="glassNote" class="hint"></div>
     </div>
 
-    <details class="card c-labor">
-      <summary><span class="t">Labor</span><span class="s" id="laborSum">—</span></summary>
-      <table>
-        <tr><th></th><th class="r">₱ / day</th><th class="r">Workers</th></tr>
-        <tr><td>Days</td><td class="r" colspan="2"><input type="number" id="days" value="1" min="0"></td></tr>
-        <tr><td>Skilled (Tabas)</td>
-            <td class="r"><input type="number" id="skRate" value="1500" min="0" step="50" oninput="persistSettings(); render()"></td>
-            <td class="r"><input type="number" id="sk" value="1" min="0"></td></tr>
-        <tr><td>Semi-skilled</td>
-            <td class="r"><input type="number" id="ssRate" value="1000" min="0" step="50" oninput="persistSettings(); render()"></td>
-            <td class="r"><input type="number" id="ss" value="1" min="0"></td></tr>
-        <tr><td>Laborer</td>
-            <td class="r"><input type="number" id="lbRate" value="500" min="0" step="50" oninput="persistSettings(); render()"></td>
-            <td class="r"><input type="number" id="lb" value="1" min="0"></td></tr>
-      </table>
-    </details>
+    <!-- v8.29: the labor card was removed: the shops pay a fixed daily wage each week, or pakyaw from the profit, so no job adds a labor cost -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     <details class="card c-bom">
       <summary><span class="t">Materials</span><span class="s" id="bomSum">—</span></summary>
@@ -419,7 +419,7 @@
       <h2>Documents</h2>
       <div class="row" style="margin-top:0;">
         <button class="btn" id="genCust" onclick="generateDoc('customer')" style="flex:1 1 220px;">Customer quotation</button>
-        <button class="ghost" id="genOwn" onclick="generateDoc('owner')" style="flex:1 1 220px;">Owner brief (AI)</button>
+        <!-- v8.29: the Owner brief (AI) button was removed -->
       </div>
       <div id="genStatus" class="hint"></div>
       <div id="quoteOut" hidden>
@@ -486,7 +486,7 @@
       <label class="field" style="margin-top:10px; max-width:160px;"><span>Down payment (%)</span><input type="number" id="downPct" value="50" min="0" max="100" step="5" onchange="setDownPct()" style="width:100%"></label>
     </div>
     <div class="card">
-      <h2>AI connection <span class="tag">· for photo reading and the owner brief</span></h2>
+      <h2>AI connection <span class="tag">· for photo reading</span></h2>
       <label class="field"><span>AI endpoint address</span><input class="wide" id="aiUrl" placeholder="https://...workers.dev" onchange="persistSettings()"></label>
       <label class="field" style="margin-top:10px;"><span>Access key (optional)</span><input class="wide" id="aiKey" type="password" autocomplete="off" placeholder="none" onchange="persistSettings()"></label>
     </div>

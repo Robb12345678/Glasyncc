@@ -104,12 +104,12 @@
    or series change no longer rewrites what was typed (a typed rate is kept
    unless the owner answers Yes). The estimate on screen is kept on the
    phone and comes back by itself after a restart. Saved and imported lines
-   get the same checks as Add, with the line named; cm and inches cut alike. v8.27: the price check is simpler: the cost-to-quote bar, the discount line and the cost breakdown fold under "Show details", in plainer words. v8.28: shorter, plainer words everywhere, after common app wording (Jobber, Joist, Shopify) and the UK government's rules for error messages.
+   get the same checks as Add, with the line named; cm and inches cut alike. v8.27: the price check is simpler: the cost-to-quote bar, the discount line and the cost breakdown fold under "Show details", in plainer words. v8.28: shorter, plainer words everywhere, after common app wording (Jobber, Joist, Shopify) and the UK government's rules for error messages. v8.29: labor and the owner brief removed, after the shops' answers (Nov 29-30): workers get a fixed daily wage paid weekly whatever the jobs, or pakyaw paid from the profit, so no job adds a labor cost; the break-even is aluminum plus glass.
    v7: input sanitization, guarded formatting, fast exact-FFD bar
    packing, quantity caps — hardening against invalid/extreme inputs.
    ===================================================================== */
 
-const APP_VERSION = "v8.28";   // v8.19: shown on screen and in the records kept for the trial; same as the cache name in sw.js
+const APP_VERSION = "v8.29";   // v8.19: shown on screen and in the records kept for the trial; same as the cache name in sw.js
 const STOCK = 252; // 21 ft, confirmed (practitioner)
 const PARTS = [
   ["HAMBA","Hamba (frame)",4,"HW"],   // 1¾×3 profile for 798, 1¾×4 for 900
@@ -216,8 +216,8 @@ async function loadAll(){
   document.getElementById("barWhole").checked = barCost==="whole"; document.getElementById("barLength").checked = barCost==="length";
   const ga = await db.settings.get("glassRate");   // v8.13
   if(ga && typeof ga.value==="number" && isFinite(ga.value) && ga.value>=0){ glassPerSqft=ga.value; document.getElementById("glassRate").value=ga.value; }
-  const lr = await db.settings.get("laborRates");
-  if(lr&&lr.value){ skRate.value=lr.value.sk; ssRate.value=lr.value.ss; lbRate.value=lr.value.lb; }
+  // v8.29: no labor rates any more; an older phone's "laborRates" setting stays in its data, unread
+
   const un = await db.settings.get("unit");   // v8.18: the size unit the owner last chose
   if(un && ["ft","in","cm"].includes(un.value)) document.getElementById("unitSel").value = un.value;
   await seriesChanged();
@@ -230,7 +230,7 @@ async function loadAll(){
    app is closed before Save, including when the phone closes it in the background (while the camera is
    open for a photo, say). New estimate clears it. A photo reading on screen is not kept. Before, anything
    not saved was lost. */
-const DRAFT_IDS = ["projName","custName","seriesSel","rate","unitSel","days","sk","ss","lb","glassCost","offerNum","inLabel","inW","inH","inQ"];
+const DRAFT_IDS = ["projName","custName","seriesSel","rate","unitSel","glassCost","offerNum","inLabel","inW","inH","inQ"];
 let draftReady = false, draftChain = Promise.resolve();
 function saveDraft(){
   if(!draftReady) return;   // not until the draft from last time (if any) has been brought back
@@ -252,7 +252,7 @@ async function restoreDraft(){
   document.getElementById("useOffer").checked = d.useOffer===true;
   editing = (Number.isInteger(d.editing) && d.editing>=0 && d.editing<sets.length) ? d.editing : null;
   boxFill = (editing!==null && d.boxFill && typeof d.boxFill.w==="string" && typeof d.boxFill.h==="string") ? {w:d.boxFill.w, h:d.boxFill.h} : null;
-  currentProject=null; savedSig = typeof d.savedSig==="string" ? d.savedSig : "";
+  currentProject=null; savedSig = typeof d.savedSig==="string" ? d.savedSig : ""; if(typeof d.f.days==="string" && savedSig===JSON.stringify([sets, d.f.projName, d.f.custName, d.f.seriesSel, d.f.rate, d.f.days, d.f.sk, d.f.ss, d.f.lb, d.f.glassCost, d.f.offerNum, d.useOffer===true])) savedSig=estimateSig();   // v8.29: a draft kept by an older version counted the labor boxes in its "saved" mark; saved then is saved now
   if(d.project && Number.isInteger(d.project.id)){
     if(await db.projects.get(d.project.id)) currentProject={id:d.project.id, name:String(d.project.name||"")};
     else savedSig="";   // its saved copy is gone, so what is on screen is not saved anywhere
@@ -298,13 +298,13 @@ function askYesNo(text){
 async function persistSettings(){
   await db.settings.put({key:"aiUrl", value:document.getElementById("aiUrl").value.trim()});
   await db.settings.put({key:"aiKey", value:document.getElementById("aiKey").value.trim()});   // v8.7 (#8)
-  {   // v8.26 (C1): a ₱/day rate is kept only when it is one the job can have. A refused one stays on
-      // screen with the check naming it, and the last good rate is what the phone keeps; before, a
-      // negative rate was kept and came back the next day, and a blank one was kept as ₱0.
-    const row=await db.settings.get("laborRates"), keep=Object.assign({sk:1500, ss:1000, lb:500}, row && row.value);
-    for(const [k,id] of [["sk","skRate"],["ss","ssRate"],["lb","lbRate"]]){ const b=boxValue(id); if(b.v!==undefined) keep[k]=b.v; }
-    await db.settings.put({key:"laborRates", value:keep});
-  }
+  // v8.29: the labor ₱/day rates are no longer kept (the labor card is gone)
+
+
+
+
+
+
   for(const k of BIZ_KEYS){   // v8.9: quotation details
     const v=document.getElementById(k).value;
     if(k==="downPct"){ const x=downPctValue(); if(x!==null) await db.settings.put({key:k, value:x}); continue; }   // v8.26 (M1): only 0-100
@@ -381,21 +381,21 @@ function num(v, max){ const x=+v; return (isFinite(x)&&x>=0) ? Math.min(x, max||
 // is refused: a negative count or amount, part of a worker, or more than the app's limit. The check
 // names the box and gives no verdict until it is corrected, and the box is outlined in red. Before,
 // such a number was counted as 0 (or cut to the limit) without a word, so a minus sign in the labor
-// could turn a loss into "Safe to accept". A blank labor box counts as not entered, like a blank glass
-// cost: the check never says Safe until it is filled in.
+// could turn a loss into "Safe to accept". v8.29: the labor boxes are gone; the rate, the glass cost and the
+// offer are the boxes read here.
 const BOX_RULES = {
   rate:     {name:"Rate \u20b1 / sq ft",          max:1e7,  peso:true},
-  days:     {name:"Days",              max:1e4},
-  sk:       {name:"Skilled workers",              max:1e3,  whole:true},
-  ss:       {name:"Semi-skilled workers",         max:1e3,  whole:true},
-  lb:       {name:"Laborers",                     max:1e3,  whole:true},
-  skRate:   {name:"Skilled \u20b1 / day",          max:1e6,  peso:true},
-  ssRate:   {name:"Semi-skilled \u20b1 / day",     max:1e6,  peso:true},
-  lbRate:   {name:"Laborer \u20b1 / day",          max:1e6,  peso:true},
+  // v8.29: the seven labor boxes (days, three worker counts, three ₱/day rates) were removed
+
+
+
+
+
+
   glassCost:{name:"Glass cost",     max:1e9,  peso:true},
   offerNum: {name:"Offer",             max:1e12, peso:true},
 };
-const LABOR_IDS = ["days","sk","ss","lb","skRate","ssRate","lbRate"];
+// v8.29: LABOR_IDS removed with the labor card
 // {v}: a number the job can have; {blank}: nothing typed; {bad}: why the number is refused
 function boxValue(id){
   const r=BOX_RULES[id], t=String(document.getElementById(id).value).trim();
@@ -418,7 +418,7 @@ function lineProblem(s){
   return null;
 }
 // v8.26: the parts of the cost not entered yet, for "Cost before labor and glass" and the like
-function missingWords(e, or){ const p=[]; if(e.laborMissing) p.push("labor"); if(e.glassMissing) p.push("glass"); return p.join(or ? " or " : " and "); }
+function missingWords(e, or){ const p=[]; if(e.glassMissing) p.push("glass"); return p.join(or ? " or " : " and "); }
 function ceilFt(inches){ return Math.ceil((inches - 1e-6)/12); }  // billing rule
 // v8.26 (L6): a size in inches for cutting and for the 21-ft test, to a millionth of an inch. A size typed
 // in cm reaches the engine with a rounding error far smaller than a saw can cut (33.02 cm became
@@ -478,18 +478,18 @@ function compute(){
     const p=lineProblem(s);
     if(p) throw boxError("Line "+(i+1)+(s.label ? " ("+s.label+")" : "")+": "+p+" Edit or delete it.", "sizes");
   });
-  // v8.26 (C1, M5, L4): the rate, the labor and the glass cost are read through boxValue(), so a
+  // v8.26 (C1, M5, L4): the rate and the glass cost are read through boxValue(), so a
   // number the job cannot have stops the check with the box named instead of counting as 0
   const R=boxValue("rate");
   if(R.bad) throw boxError(R.bad, "rate");
   if(R.blank) throw boxError("Enter the rate per sq ft", "rate");
   const rate=R.v;
-  const lab={}, laborMissing=[];
-  for(const id of LABOR_IDS){
-    const b=boxValue(id);
-    if(b.bad) throw boxError(b.bad, "labor");
-    if(b.blank) laborMissing.push(BOX_RULES[id].name); else lab[id]=b.v;
-  }
+  // v8.29: no labor boxes to read
+
+
+
+
+
   const G=boxValue("glassCost");
   if(G.bad) throw boxError(G.bad, "glass");
   const allCuts={}; let area=0;
@@ -519,13 +519,13 @@ function compute(){
     matCost+=cost;
     bom.push({code,name,cuts:cuts.length,bars,cost});
   }
-  const labor = laborMissing.length ? 0 : lab.days*(lab.sk*lab.skRate+lab.ss*lab.ssRate+lab.lb*lab.lbRate);
+  // v8.29: no labor cost; the break-even is aluminum plus glass
   // v8.13: a typed glass cost always wins; left blank, the owner's allowance per
   // billable sq ft (if one is set in Prices) supplies it; with neither it is missing.
   const typed=!G.blank, auto=!typed && glassPerSqft!==null;
   const glass = auto ? Math.round(glassPerSqft*area*100)/100 : (typed ? G.v : 0);
-  return {area, quote:area*rate, rate, bom, matCost, labor, glass, total:matCost+labor+glass,
-          laborMissing: laborMissing.length ? laborMissing : null, laborBoxes: lab,   // v8.26 (C1)
+  return {area, quote:area*rate, rate, bom, matCost, glass, total:matCost+glass,
+          // v8.29: no labor fields
           unverified:[...(prices.__unverified||[])].filter(c=>(allCuts[c]||[]).length),
           glassMissing: !typed && !auto,   // v8.3 (#4)
           ...(barCost==="length" ? {byLength:true} : {}),   // v8.19
@@ -652,7 +652,7 @@ function render(){
         <td class="r"><b>${r.bars}</b></td><td class="r">${fmt(r.cost)}</td>`;
     }
     const tr=bt.insertRow();
-    tr.innerHTML=`<td colspan="3"><b>Materials</b> · Labor ${lastEst.laborMissing ? "not entered" : fmt(lastEst.labor)} · Glass/acc. ${lastEst.glassMissing ? "not entered" : fmt(lastEst.glass)+(lastEst.glassAuto!==undefined ? " (allowance)" : "")}</td>
+    tr.innerHTML=`<td colspan="3"><b>Materials</b> · Glass/acc. ${lastEst.glassMissing ? "not entered" : fmt(lastEst.glass)+(lastEst.glassAuto!==undefined ? " (allowance)" : "")}</td>
       <td class="r"><b>${fmt(lastEst.matCost)}</b></td>`;
     if(lastEst.byLength){   // v8.19
       const nr=bt.insertRow();
@@ -684,9 +684,9 @@ function renderLook(){
   const e=lastEst, cls=marginBox.className.replace("margin-box","").trim(), op = e ? offerProblem() : null;
   let state="safe", head="Safe";   // v8.27, v8.28: plainer words
   if(!sets.length){ state="idle"; head="Add a window or door"; }
-  else if(!e){ state="unsafe"; head=({labor:"Check labor", rate:"Check rate", glass:"Check glass cost", series:"Check prices"})[engineWhere] || "Check sizes"; }   // v8.26
+  else if(!e){ state="unsafe"; head=({rate:"Check rate", glass:"Check glass cost", series:"Check prices"})[engineWhere] || "Check sizes"; }   // v8.26
   else if(op){ state="unsafe"; head="Check offer"; }   // v8.26 (M5)
-  else if(cls==="warn"){ state="warn"; head = e.laborMissing ? "Enter "+(e.glassMissing ? "labor and glass cost" : "labor") : "Enter glass cost"; }
+  else if(cls==="warn"){ state="warn"; head = "Enter glass cost"; }
   else if(cls==="unsafe"){ state="unsafe"; head = Math.round(currentOffer()-e.total)===0 ? "At break-even" : "Below break-even"; }   // v8.17
   // v8.20: under the headline, the amount kept (or lost) at the offer in force is the big figure, and a bar
   // runs from the total cost to the quoted price with the offer marked on it. One short line follows only
@@ -715,19 +715,19 @@ function renderLook(){
   document.getElementById("noLines").hidden = sets.length>0;
   document.getElementById("costWrap").hidden = !e; { const more=document.getElementById("vMore"); if(more) more.hidden = !e; }   // v8.27: the bar, the discount line and the cost breakdown fold under "Show details"
   if(e){
-    const g = e.glassMissing ? 0 : e.glass, l = e.laborMissing ? 0 : e.labor;
+    const g = e.glassMissing ? 0 : e.glass;
     const seg=(id,v)=> v>0 ? `<div id="${id}" style="flex:${v}"></div>` : "";
-    document.getElementById("costBar").innerHTML = seg("barMat",e.matCost)+seg("barLab",l)+seg("barGls",g);
-    document.getElementById("costLegend").textContent = "Aluminum "+fmt(e.matCost)+" \u00b7 Labor "+(e.laborMissing ? "not entered" : fmt(e.labor))+" \u00b7 Glass "+(e.glassMissing ? "not entered" : fmt(e.glass));
-    if(e.laborMissing) document.getElementById("laborSum").textContent = "Not entered: "+e.laborMissing.join(", ");   // v8.26
-    else {
-      const L=e.laborBoxes, workers=L.sk+L.ss+L.lb, d=L.days;
-      document.getElementById("laborSum").textContent = fmt(e.labor)+" \u00b7 "+d+(d===1 ? " day" : " days")+" \u00b7 "+workers+(workers===1 ? " worker" : " workers");
-    }
+    document.getElementById("costBar").innerHTML = seg("barMat",e.matCost)+seg("barGls",g);
+    document.getElementById("costLegend").textContent = "Aluminum "+fmt(e.matCost)+" \u00b7 Glass "+(e.glassMissing ? "not entered" : fmt(e.glass));
+    // v8.29: no labor summary (the labor card is gone)
+
+
+
+
     const bars=e.bom.reduce((t,r)=>t+r.bars,0);
     document.getElementById("bomSum").textContent = bars.toLocaleString()+(bars===1 ? " bar" : " bars")+" \u00b7 "+fmt(e.matCost)+(e.unverified.length ? " \u00b7 \u26a0 unverified prices" : "");
   } else {
-    document.getElementById("laborSum").textContent="\u2014";
+
     document.getElementById("bomSum").textContent="\u2014";
   }
 }
@@ -776,12 +776,12 @@ function renderMargin(engineError){
                    : `At the quoted price <b>${fmt(o)}</b> (no discount)`;
   // v8.3 (#4): without a glass & accessories cost the verdict is incomplete, so
   // it is never shown as SAFE. A loss stays a loss (glass can only add cost).
-  // v8.26 (C1): labor not entered is handled like glass not entered; the glass-only wording is unchanged
-  if(lastEst.glassMissing || lastEst.laborMissing){
-    const lm=lastEst.laborMissing, gm=lastEst.glassMissing, names=lm ? esc(lm.join(", ")) : "";
-    const long = lm && gm ? "labor and glass &amp; accessories" : lm ? "labor" : "glass &amp; accessories";
-    const enter = lm && gm ? `Fill in ${names} under Labor, and enter the glass &amp; accessories cost, to complete the check.`
-                : lm ? `Fill in ${names} under Labor to complete the check.` : "Enter their cost above to complete the check.";
+  // v8.29: labor removed; only the glass cost can be missing (the glass wording is unchanged)
+  if(lastEst.glassMissing){
+
+    const long = "glass &amp; accessories";
+    const enter = "Enter their cost above to complete the check.";
+
     if(even){
       box.className="margin-box unsafe";
       box.innerHTML=`✘ AT BREAK-EVEN BEFORE ${missingWords(lastEst).toUpperCase()} — ${at}, the price only covers the cost before ${long}, so any ${missingWords(lastEst, true)} cost makes it a loss.`;
@@ -807,8 +807,8 @@ function renderMargin(engineError){
 }
 
 // v8 (#2): New/Clear resets everything that belongs to one estimate.
-// Kept on purpose (business setup): series, unit, labor ₱/day rates, prices, settings.
-const LABOR_DEFAULTS = {days:1, sk:1, ss:1, lb:1};   // same defaults as index.html
+// Kept on purpose (business setup): series, unit, prices, settings.
+// v8.29: LABOR_DEFAULTS removed with the labor card
 function resetDocument(){
   docState=null;   // v8.4 (A)
   document.getElementById("quoteOut").hidden=true;
@@ -825,7 +825,7 @@ function docSig(docType){
   if(!lastEst) return null;
   // v8.10: the customer quotation is exactly what is printed on it
   if(docType==="customer") return JSON.stringify(["customer", customerQuotation()]);
-  return JSON.stringify([docType, engineJSON(docType), localQuoteTable(docType)]);
+  return null;   // v8.29: the customer quotation is the only document (the owner brief was removed)
 }
 function checkDocFresh(){
   if(!docState || docSig(docState.type)===docState.sig) return;
@@ -836,7 +836,7 @@ function clearEstimate(){
   editing=null;   // v8.17
   sets=[]; projName.value=""; offerNum.value=""; custName.value="";   // v8.9: customer name too
   document.getElementById("glassCost").value="";   // v8.3 (#4): blank = not entered
-  for(const [id,v] of Object.entries(LABOR_DEFAULTS)) document.getElementById(id).value=v;
+
   const s=seriesList.find(x=>x.id===document.getElementById("seriesSel").value);
   document.getElementById("rate").value = s ? s.rate : 0;   // back to the series rate
   inW.value=""; inH.value=""; inQ.value=1; inLabel.value="";
@@ -853,7 +853,7 @@ function clearEstimate(){
 // Business setup kept across estimates (unit, ₱/day rates, prices) is not counted.
 function estimateSig(){
   const v=(id)=>String(document.getElementById(id).value);
-  return JSON.stringify([sets, v("projName"), v("custName"), v("seriesSel"), v("rate"), v("days"), v("sk"), v("ss"), v("lb"), v("glassCost"), v("offerNum"), document.getElementById("useOffer").checked]);
+  return JSON.stringify([sets, v("projName"), v("custName"), v("seriesSel"), v("rate"), v("glassCost"), v("offerNum"), document.getElementById("useOffer").checked]);
 }
 // v8.26 (H1, M2, L2, L7): everything New estimate, Open and import would lose. Before, only lines not yet
 // saved counted, so sizes still in the boxes, an edit not yet Updated, details typed before the first line,
@@ -871,7 +871,7 @@ function typedWork(){
   const v=(id)=>String(document.getElementById(id).value).trim();
   const s=seriesList.find(x=>x.id===document.getElementById("seriesSel").value);
   return v("projName")!=="" || v("custName")!=="" || v("glassCost")!=="" || v("offerNum")!=="" || document.getElementById("useOffer").checked
-    || Object.entries(LABOR_DEFAULTS).some(([id,d])=>v(id)!==String(d)) || (!!s && v("rate")!==String(s.rate));
+    || (!!s && v("rate")!==String(s.rate));
 }
 const onlyLines=(L)=>L.length===1 && L[0]==="unsaved windows";
 // the "New estimate" button
@@ -972,8 +972,8 @@ async function saveProject(){
     rate: boxRaw("rate"),
     unit: unit(),
     sets: JSON.parse(JSON.stringify(sets)),
-    labor: {days:boxRaw("days"), sk:boxRaw("sk"), ss:boxRaw("ss"), lb:boxRaw("lb"),
-            rates:{sk:boxRaw("skRate"), ss:boxRaw("ssRate"), lb:boxRaw("lbRate")}},
+    labor: {days:0, sk:0, ss:0, lb:0},   // v8.29: no labor; kept as none so an older version opens it with ₱0 labor
+
     offer: boxRaw("offerNum"),   // null = no offer typed
     glass: boxRaw("glassCost"),  // v8.3: null = not entered
     glassEntered: boxRaw("glassCost")!==null,
@@ -1039,8 +1039,8 @@ async function openProject(id){
   document.getElementById("rate").value=r.rate;
   document.getElementById("unitSel").value=r.unit;
   sets=r.sets||[];
-  days.value=r.labor.days; sk.value=r.labor.sk; ss.value=r.labor.ss; lb.value=r.labor.lb;
-  if(r.labor.rates){ skRate.value=r.labor.rates.sk; ssRate.value=r.labor.rates.ss; lbRate.value=r.labor.rates.lb; }
+  // v8.29: the labor an older version saved with a project is not read (the labor card is gone)
+
   // v8.26: an offer is shown as saved, a refused (negative) one included; 0 still means no offer, as older
   // versions saved a blank offer box as 0
   offerNum.value=(typeof r.offer==="number" && isFinite(r.offer) && r.offer!==0) ? r.offer : "";
@@ -1164,7 +1164,7 @@ function backupProblem(d){
   { const dp=d.settings.find(s=>s && s.key==="downPct"); if(dp && !(typeof dp.value==="number" && dp.value>=0 && dp.value<=100)) return "damaged down payment"; }
   for(const r of d.projects){
     if(!r || !Number.isInteger(r.id) || r.id<1 || typeof r.name!=="string" || typeof r.saved!=="string" || typeof r.series!=="string" ||
-       !(r.unit==="ft"||r.unit==="in"||r.unit==="cm") || !Array.isArray(r.sets) || !r.labor || typeof r.labor!=="object") return "damaged project";
+       !(r.unit==="ft"||r.unit==="in"||r.unit==="cm") || !Array.isArray(r.sets)) return "damaged project";
     for(const s of r.sets) if(!s || !isNum(s.w) || !isNum(s.h) || !isNum(s.q) || !(s.label===undefined || typeof s.label==="string")) return "damaged line in a project";
   }
   for(const s of d.settings) if(!s || typeof s.key!=="string") return "damaged setting";
@@ -1229,57 +1229,57 @@ async function shareQuotation(){
   logProblem("send as message: neither sharing nor copying worked", "shareQuotation");
 }
 
-/* ---------------- generative layer (neural half) ---------------- */
-function engineJSON(docType){
-  // v8.10: used for the owner brief only (the customer quotation has no AI text)
-  const rate=lastEst.rate;   // v8.26: the rate the check used
-  const sidNow=document.getElementById("seriesSel").value;
-  const base={
-    project: projName.value.trim()||"Untitled project",
-    unit: unit(),
-    line_items: sets.map(s=>({width:dimNum(s.w), height:dimNum(s.h), quantity:s.q})),   // v8.5 (#5): in the unit above
-    quoted_price: Math.round(lastEst.quote),
-  };
-  {
-    base.total_sqft = lastEst.area;
-    base.rate_per_sqft = rate;
-    base.billing_rule = "each dimension rounded up to the next whole foot for billing; cuts use actual dimensions";
-    base.bill_of_materials = lastEst.bom.map(r=>({profile:partName(r.code, r.name, sidNow), bars:r.bars, cost:Math.round(r.cost)}));
-    if(lastEst.byLength) base.material_cost_basis = "length used: leftover pieces are reused, so each profile costs its bar price times the length cut; the bars listed are what to buy";   // v8.19
-    base.material_cost = Math.round(lastEst.matCost);
-    base.labor_cost = lastEst.laborMissing ? null : Math.round(lastEst.labor);   // v8.26
-    base.glass_and_accessories_cost = lastEst.glassMissing ? null : Math.round(lastEst.glass);   // v8.3
-    base.break_even_total = Math.round(lastEst.total);
-    base.current_offer = currentOffer();
-    base.margin_at_offer = Math.round(currentOffer() - lastEst.total);
-    if(lastEst.glassMissing && lastEst.laborMissing) base.note = "Labor and the glass and accessories cost have not been entered yet; break_even_total and margin_at_offer exclude them.";   // v8.26
-    else if(lastEst.laborMissing) base.note = "Labor has not been entered yet; break_even_total and margin_at_offer exclude it.";   // v8.26
-    else if(lastEst.glassMissing) base.note = "Glass and accessories cost has not been entered yet; break_even_total and margin_at_offer exclude it.";   // v8.3
-  }
-  return base;
-}
+// v8.29: engineJSON() and localQuoteTable(), the data and the table of the owner brief, were removed with it
 
-function localQuoteTable(docType){
-  // Jul 27 rule: customer documents NEVER show the per-sqft rate, areas,
-  // or per-line amounts.
-  const sidNow = document.getElementById("seriesSel").value;
-  if(docType==="customer") return customerQuotation();
-  const rate=lastEst.rate;   // v8.26
-  let rows = sets.map(s=>{
-    // v8.12: billed area (each dimension rounded up to the next whole foot), the same rule as the quoted total
-    const sq=ceilFt(s.w*12)*ceilFt(s.h*12)*s.q;
-    return `<tr><td>${s.q} set(s) — ${dimNum(s.w)} × ${dimNum(s.h)} ${unit()}</td>
-      <td class="r">${sq.toLocaleString()} sq ft</td><td class="r">${fmt(sq*rate)}</td></tr>`;
-  }).join("");
-  const extra = `<tr><td colspan="2">Materials${lastEst.byLength ? " (by length)" : ""}</td><td class="r">${fmt(lastEst.matCost)}</td></tr>
-      <tr><td colspan="2">Labor</td><td class="r">${lastEst.laborMissing ? "not entered" : fmt(lastEst.labor)}</td></tr>
-      <tr><td colspan="2">Glass</td><td class="r">${lastEst.glassMissing ? "not entered" : fmt(lastEst.glass)+(lastEst.glassAuto!==undefined ? " (allowance)" : "")}</td></tr>
-      <tr><td colspan="2"><b>Break-even${lastEst.glassMissing || lastEst.laborMissing ? " (w/o "+(lastEst.laborMissing && lastEst.glassMissing ? "labor and glass" : lastEst.laborMissing ? "labor" : "glass")+")" : ""}</b></td><td class="r"><b>${fmt(lastEst.total)}</b></td></tr>`;
-  return `<table><thead><tr><th>Item</th><th class="r">Billed area</th><th class="r">Amount</th></tr></thead>
-    <tbody>${rows}
-    <tr><td colspan="2"><b>Quote @ ${fmt(rate)}/sq ft</b></td><td class="r"><b>${fmt(lastEst.quote)}</b></td></tr>
-    ${extra}</tbody></table>`;
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // v8.9: the customer quotation, laid out like a shop's own printed quotation.
 // v8.10: opening and closing are the owner's own words, the same on every quotation.
@@ -1365,36 +1365,36 @@ async function generateDoc(docType){
         +(String(document.getElementById("bizName").value).trim() ? "" : " No business name: add it in Prices \u2192 Quotation details."); }
     return;
   }
-  if(!navigator.onLine){ status.textContent="Offline. The owner brief needs internet."; return; }
-  const urlRow=await db.settings.get("aiUrl");
-  const url=(urlRow&&urlRow.value)||"";
-  if(!url){ status.textContent="Enter the AI endpoint address in Prices → AI connection."; return; }
-  status.textContent="Generating…";
-  out.hidden=true; docState=null;   // v8.4 (A)
-  document.getElementById("shareBtn").hidden=true;   // v8.20: sending is for the customer quotation only
-  const reqSig=docSig(docType);     // v8.4 (A): the data this document is made from
-  // v8.7 (#8): the access key, if one is set, goes in a header (never in the URL)
-  const keyRow=await db.settings.get("aiKey");
-  const headers={"Content-Type":"application/json"};
-  if(keyRow&&keyRow.value) headers["X-Glasync-Key"]=keyRow.value;
-  try{
-    const r=await fetch(url,{method:"POST",headers,
-      body:JSON.stringify({type:docType, data:engineJSON(docType)})});
-    if(r.status===401) throw new Error("wrong or missing AI key (Prices \u2192 AI connection).");   // v8.7 (#8)
-    const j=await aiJson(r);
-    if(j.error) throw new Error(j.error);
-    if(!String(j.text||"").trim()) throw new Error("empty AI answer. Try again.");   // v8.12
-    // v8.4 (A): if anything changed while waiting, the reply is for old data
-    if(docSig(docType)!==reqSig){ status.textContent="Estimate changed. Make it again."; return; }
-    document.getElementById("quoteProse").textContent=j.text||"";
-    document.getElementById("quoteTable").innerHTML=localQuoteTable(docType);
-    out.hidden=false;
-    docState={type:docType, sig:reqSig};   // v8.4 (A)
-    status.textContent="Owner brief ready. Numbers from the app, not the AI.";
-  }catch(e){
-    status.textContent="Failed: "+e.message;
-    logProblem("owner brief failed: "+e.message, "generateDoc");   // v8.19
-  }
+  // v8.29: the owner brief (the AI's written explanation) was removed; the customer quotation above is the only document
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 }
 
 /* ---------------- measurement photo (v8.11: neural reading, symbolic checks) ---------------- */
@@ -1839,7 +1839,7 @@ function updateNet(){ document.getElementById("netdot").classList.toggle("off", 
 window.addEventListener("online", updateNet);
 window.addEventListener("offline", updateNet);
 
-for(const id of ["days","sk","ss","lb","rate","skRate","ssRate","lbRate","glassCost"])
+for(const id of ["rate","glassCost"])
   document.getElementById(id).addEventListener("input", render);
 document.getElementById("unitSel").addEventListener("change", unitChanged);   // v8.26 (H2): was render
 // v8.18: a unit chosen in the box is remembered for the next time the app is opened.
