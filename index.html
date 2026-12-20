@@ -30,7 +30,7 @@
   #netdot::after{content:"Online";}
   #netdot.off{color:var(--warn); background:var(--warn-soft);}
   #netdot.off::after{content:"Offline";}
-
+  
   /* ---- page ---- */
   main{flex:1; overflow-y:auto; padding:0 14px 96px;}
   .cols{display:flex; flex-direction:column; max-width:1120px; margin:0 auto;}
@@ -103,7 +103,7 @@
     display:flex; align-items:center; gap:14px;}
   .summary .big{flex:1; min-width:0;}
   .summary .l{font-size:12px; color:var(--acc);}
-  .summary #kQuote{font-size:26px; font-weight:600; color:var(--acc-ink); line-height:1.15;}
+  .summary #kQuote{font-size:26px; font-weight:700; color:var(--acc-ink); line-height:1.15;}
   .summary .small{text-align:right; font-size:12px; color:var(--acc); display:flex; flex-direction:column; gap:2px;}
   .summary .small .num{font-weight:600; color:var(--acc-ink); font-size:14px;}
 
@@ -267,7 +267,7 @@
 </header>
 
 <main>
-  <!-- ============ ESTIMATE TAB ============ -->
+  
   <section id="tab-estimate">
    <div class="cols">
     <div class="col">
@@ -307,7 +307,7 @@
         <button class="btn" id="addBtn" onclick="addSet()">Add</button>
       </div>
       <div id="editHint" class="hint" hidden>Editing <span id="editNo"></span>. Change the sizes, then Update. <button class="chip" onclick="cancelEdit()">Cancel</button></div>
-      <!-- v8.11: Read measurement photo -->
+      
       <div class="or">or</div>
       <div class="row">
         <label class="filebtn block">Read sizes from a photo<input type="file" id="photoFile" accept="image/*" hidden onchange="readMeasurementPhoto(this.files[0]); this.value=''"></label>
@@ -348,7 +348,7 @@
       <div id="glassNote" class="hint"></div>
     </div>
 
-    <!-- v8.29: the labor card was removed: the shops pay a fixed daily wage each week, or pakyaw from the profit, so no job adds a labor cost -->
+    
 
 
 
@@ -419,7 +419,7 @@
       <h2>Documents</h2>
       <div class="row" style="margin-top:0;">
         <button class="btn" id="genCust" onclick="generateDoc('customer')" style="flex:1 1 220px;">Customer quotation</button>
-        <!-- v8.29: the Owner brief (AI) button was removed -->
+        
       </div>
       <div id="genStatus" class="hint"></div>
       <div id="quoteOut" hidden>
@@ -435,7 +435,7 @@
    </div>
   </section>
 
-  <!-- ============ PROJECTS TAB ============ -->
+  
   <section id="tab-projects" hidden>
     <div class="card">
       <h2>Saved projects</h2>
@@ -446,7 +446,7 @@
     </div>
   </section>
 
-  <!-- ============ PRICES TAB ============ -->
+  
   <section id="tab-prices" hidden>
     <div class="card">
       <h2>Material prices <span class="tag">· ₱ per 21-ft bar</span></h2>
@@ -504,7 +504,7 @@
   </section>
 </main>
 
-<!-- v8.26 (M3): a question answered Yes or No -->
+
 <div id="ynBox" class="yn" hidden role="dialog" aria-modal="true" aria-labelledby="ynText">
   <div class="yn-card"><div id="ynText" class="yn-text"></div>
     <div class="row"><button class="btn" id="ynYes">Yes</button><button class="ghost" id="ynNo">No</button></div></div>
@@ -516,8 +516,7 @@
   <button id="nav-prices" onclick="showTab('prices')"><svg viewBox="0 0 24 24"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><path d="M8 8h.01"/></svg>Prices</button>
 </nav>
 
-<!-- v8.13: the storage library (Dexie 3.2.4) loads from this folder when dexie.js is there,
-     otherwise from the internet as before; the app starts only once it is loaded. -->
+
 <script>
 (function(){
   function load(src, ok, fail){ var s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=fail; document.head.appendChild(s); }
