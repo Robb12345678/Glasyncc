@@ -8,8 +8,6 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <style>
-  /* v8.14: light look. Variable names are kept from earlier versions so that
-     markup written by app.js picks up the new colours. */
   :root{
     --bg:#F3F5F4; --panel:#FFFFFF; --panel2:#F7F9F8; --line:#E1E6E4;
     --txt:#16211D; --dim:#61706B; --acc:#0F6E56; --acc-soft:#E1F5EE; --acc-ink:#04342C;
@@ -49,7 +47,7 @@
   .row{display:flex; gap:10px; align-items:flex-end; margin-top:12px; flex-wrap:wrap;}
   .empty{color:var(--dim); font-size:13px; padding:14px 4px; text-align:center;}
 
-  /* order of the cards on a phone (one column) */
+  /* order of the cardsss*/
   .summary{order:0;} .c-job{order:1;} .c-lines{order:2;} .c-glass{order:3;} .c-labor{order:4;} .c-bom{order:5;}
   .c-check{order:6;} #docCard{order:7;} .c-save{order:8;}
 
@@ -98,7 +96,7 @@
   td.pread .billed{color:var(--dim); margin-left:8px; font-size:12px;}
   #setsTable td:last-child:not(.pread){text-align:right; white-space:nowrap; padding-right:0;}
 
-  /* ---- price summary (stays in view on a phone) ---- */
+  /* ---- price summary (phone vieww) ---- */
   .summary{position:sticky; top:0; z-index:5; background:var(--acc-soft); border-color:#BFE6D8; margin-top:10px; padding:12px 16px;
     display:flex; align-items:center; gap:14px;}
   .summary .big{flex:1; min-width:0;}
@@ -161,7 +159,7 @@
   nav button svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
   nav button.active{color:var(--acc); font-weight:600;}
 
-  /* v8.9: customer quotation, laid out like a printed shop quotation */
+  /* customer quotation, laid out like a printed shop quotation */
   .paper{background:#fff; color:#111; font-family:"Times New Roman",Times,serif; font-size:14px; line-height:1.45;
     padding:20px 18px; margin-top:12px; border-radius:6px; border:1px solid var(--line); overflow-x:auto;}
   .paper p{margin:10px 0;}
@@ -182,8 +180,7 @@
   .paper .q-signline{border-top:1px solid #111; width:220px; margin:40px 0 4px;}
   #quoteProse{font-size:14px; line-height:1.6; margin:12px 0; white-space:pre-wrap;}
 
-  /* ---- v8.20: price check (the amount kept or lost as the big figure, a bar from the cost to the
-     quoted price), saved projects (tap to open), and Send as message ---- */
+  /* ---- v8.20: price check, saved projects and Send as message ---- */
   .verdict, #costLegend, #projList{font-variant-numeric:tabular-nums;}
   .verdict.has-fig #verdictHead{font-size:13px;}
   .verdict.has-fig #marginBox{display:none;}
@@ -218,8 +215,8 @@
   #photoAddMsg{font-size:13px; color:var(--warn); margin-top:10px;}
   #photoAddMsg:empty{display:none;}
 
-  /* ---- v8.18: on a phone the quotation preview fits the screen, so the Qty column and the total
-     are visible without swiping; screen only, so the printed page is unchanged ---- */
+  /* ---- on a phone the quotation preview fits the screen, so the Qty column and the total
+     are visible without swiping; screen only ---- */
   @media screen and (max-width:480px){
     .paper{padding:14px 10px;}
     .paper .q-work{min-width:0; width:100%;}
@@ -246,14 +243,14 @@
     body{background:#fff; color:#000;}
     header, nav{display:none;}
     .card{display:none;}
-    #docCard{display:block; border:none;}           /* v8.6 (#6): works without :has() too */
-    #docCard > h2{display:none;}                   /* v8.6 (#6): no app heading on paper */
-    .summary{display:none;}                        /* v8.6 (#6): no area / quoted price / total cost */
-    .c-save{display:none;}                         /* v8.6 (#6): Save / New row */
+    #docCard{display:block; border:none;}           /* works without :has() too */
+    #docCard > h2{display:none;}                   /*  no app heading on paper */
+    .summary{display:none;}                        /* no area / quoted price / total cost */
+    .c-save{display:none;}                         /*  Save / New row */
     #quoteProse{color:#000;}
     #quoteTable table, #quoteTable td, #quoteTable th{color:#000; border-color:#999;}
-    #quoteTable .paper .q-work td, #quoteTable .paper .q-work th{border-color:#111;}   /* v8.9 */
-    #quoteTable .paper{padding:0; margin:0;}                                          /* v8.9 */
+    #quoteTable .paper .q-work td, #quoteTable .paper .q-work th{border-color:#111;}   
+    #quoteTable .paper{padding:0; margin:0;}                                          
     button{display:none;}
     #genStatus{display:none;}
   }
